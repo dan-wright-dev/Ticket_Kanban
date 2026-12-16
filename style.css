@@ -1,11 +1,29 @@
 :root {
+    color-scheme: light;
+
     --paper: #e9eef2;
     --ink: #1b2733;
     --muted: #5d6c7a;
     --panel: #f7f9fb;
+    --card: #ffffff;
     --line: #c9d3dc;
-    --accent: #0f766e;
+    --accent: #4f46e5;
     --danger: #b42318;
+    --over: #e8e9fb;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --paper: #0b1120;
+    --ink: #e6ebf2;
+    --muted: #8a97ab;
+    --panel: #111a2c;
+    --card: #16213a;
+    --line: #243047;
+    --accent: #5558e8;
+    --danger: #f87171;
+    --over: #1b2a4a;
 }
 
 * {
@@ -38,6 +56,12 @@ input {
     padding: 0.6rem 0.7rem;
     border: 1px solid var(--line);
     border-radius: 6px;
+    background: var(--card);
+    color: var(--ink);
+}
+
+::placeholder {
+    color: var(--muted);
 }
 
 button {
@@ -84,7 +108,8 @@ header {
     padding: 1rem 1.25rem;
 }
 
-#signout {
+#signout,
+#theme-toggle {
     background: transparent;
     color: var(--ink);
     border: 1px solid var(--line);
@@ -100,7 +125,7 @@ header {
     padding: 0.5rem 0.6rem;
     border: 1px solid var(--line);
     border-radius: 6px;
-    background: white;
+    background: var(--card);
     color: var(--ink);
     font: inherit;
     min-width: 10rem;
@@ -163,7 +188,7 @@ header {
 
 .column.over {
     border-color: var(--accent);
-    background: #e6f4f1;
+    background: var(--over);
 }
 
 .cards {
@@ -176,7 +201,7 @@ header {
 
 .card {
     padding: 0.6rem 0.7rem;
-    background: white;
+    background: var(--card);
     border: 1px solid var(--line);
     border-radius: 6px;
     overflow-wrap: anywhere;
@@ -235,6 +260,8 @@ header {
     border: 1px solid var(--line);
     border-radius: 6px;
     resize: vertical;
+    background: var(--card);
+    color: var(--ink);
 }
 
 .edit-form .save {

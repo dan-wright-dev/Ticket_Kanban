@@ -1,4 +1,4 @@
-# Kanabn
+# Kanban
 
 A personal Kanban board for tracking tickets. Sign in, create boards, and move cards between **To do**, **Doing** and **Done**.
 
