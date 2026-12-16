@@ -12,6 +12,10 @@
     box-sizing: border-box;
 }
 
+[hidden] {
+    display: none !important;
+}
+
 body {
     margin: 0;
     background: var(--paper);
@@ -45,6 +49,8 @@ button {
     cursor: pointer;
 }
 
+/* ---------- Login page ---------- */
+
 #login-form {
     max-width: 22rem;
     margin: 12vh auto 0;
@@ -67,10 +73,14 @@ button {
     color: var(--danger);
 }
 
+/* ---------- Header and board picker ---------- */
+
 header {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
+    gap: 0.75rem;
     padding: 1rem 1.25rem;
 }
 
@@ -79,6 +89,36 @@ header {
     color: var(--ink);
     border: 1px solid var(--line);
 }
+
+.board-picker {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+}
+
+.board-picker select {
+    padding: 0.5rem 0.6rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: white;
+    color: var(--ink);
+    font: inherit;
+    min-width: 10rem;
+}
+
+.board-picker button {
+    padding: 0.4rem 0.7rem;
+    font-size: 0.9rem;
+    background: transparent;
+    color: var(--ink);
+    border: 1px solid var(--line);
+}
+
+#delete-board {
+    color: var(--danger);
+}
+
+/* ---------- Add form ---------- */
 
 #add-form {
     display: flex;
@@ -97,6 +137,8 @@ header {
     min-height: 1.2em;
     color: var(--danger);
 }
+
+/* ---------- Board and columns ---------- */
 
 .board {
     display: grid;
@@ -119,10 +161,9 @@ header {
     font-size: 1rem;
 }
 
-@media (max-width: 700px) {
-    .board {
-        grid-template-columns: 1fr;
-    }
+.column.over {
+    border-color: var(--accent);
+    background: #e6f4f1;
 }
 
 .cards {
@@ -131,16 +172,29 @@ header {
     min-height: 3rem;
 }
 
+/* ---------- Cards ---------- */
+
 .card {
     padding: 0.6rem 0.7rem;
     background: white;
     border: 1px solid var(--line);
     border-radius: 6px;
     overflow-wrap: anywhere;
+    cursor: grab;
+}
+
+.card.dragging {
+    opacity: 0.4;
 }
 
 .card p {
     margin: 0 0 0.5rem;
+}
+
+.card .description {
+    color: var(--muted);
+    font-size: 0.9rem;
+    white-space: pre-wrap;
 }
 
 .actions {
@@ -161,25 +215,14 @@ header {
     color: var(--danger);
 }
 
-.card {
-    cursor: grab;
+.drop-line {
+    height: 3px;
+    background: var(--accent);
+    border-radius: 2px;
+    pointer-events: none;
 }
 
-.card.dragging {
-    opacity: 0.4;
-}
-
-.column.over {
-    border-color: var(--accent);
-    background: #e6f4f1;
-}
-
-.card .description {
-    margin: 0 0 0.5rem;
-    color: var(--muted);
-    font-size: 0.9rem;
-    white-space: pre-wrap;
-}
+/* ---------- Edit form ---------- */
 
 .edit-form {
     display: grid;
@@ -200,9 +243,10 @@ header {
     color: white;
 }
 
-.drop-line {
-    height: 3px;
-    background: var(--accent);
-    border-radius: 2px;
-    pointer-events: none;
+/* ---------- Small screens ---------- */
+
+@media (max-width: 700px) {
+    .board {
+        grid-template-columns: 1fr;
+    }
 }
