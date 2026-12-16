@@ -76,6 +76,7 @@ async function loadCards() {
   const { data, error } = await db
     .from("cards")
     .select("*")
+    .order("position")
     .order("created_at");
 
   if (error) {
@@ -154,14 +155,26 @@ function startEdit(card, cardEl) {
   cardEl.appendChild(form);
   titleInput.focus();
 }
-async function moveCard(id, status) {
-  const { error } = await db.from("cards").update({ status }).eq("id", id);
+async function nextPosition(status) {
+  const { data, error } = await db
+    .from("cards")
+    .select("position")
+    .eq("status", status)
+    .order("position", { ascending: false })
+    .limit(1);
 
-  if (error) {
-    document.getElementById("board-error").textContent = error.message;
-    return;
-  }
-  loadCards();
+  if (error || data.length === 0) return 0;
+  return data[0].position + 1;
+}
+async function moveCard(id, status) {
+    const position = await nextPosition(status);
+    const { error } = await db.from('cards').update({ status, position }).eq('id', id);
+
+    if (error) {
+        document.getElementById('board-error').textContent = error.message;
+        return;
+    }
+    loadCards();
 }
 
 async function deleteCard(id) {
@@ -182,7 +195,8 @@ document
     const title = input.value.trim();
     if (!title) return;
 
-    const { error } = await db.from("cards").insert({ title });
+    const position = await nextPosition("todo");
+    const { error } = await db.from("cards").insert({ title, position });
 
     if (error) {
       document.getElementById("board-error").textContent = error.message;
@@ -209,14 +223,49 @@ document.getElementById("signout").addEventListener("click", async () => {
   await db.auth.signOut();
   window.location.href = "login.html";
 });
+const dropLine = document.createElement("div");
+dropLine.className = "drop-line";
+
+function getCardAfter(container, y) {
+  const cards = [...container.querySelectorAll(".card:not(.dragging)")];
+  return (
+    cards.find((card) => {
+      const box = card.getBoundingClientRect();
+      return y < box.top + box.height / 2;
+    }) || null
+  );
+}
+
+async function placeCard(id, status, orderedIds) {
+  const updates = orderedIds.map((cardId, index) => {
+    const changes = { position: index };
+    if (cardId === id) changes.status = status;
+    return db.from("cards").update(changes).eq("id", cardId);
+  });
+
+  const results = await Promise.all(updates);
+  const failed = results.find((result) => result.error);
+  if (failed) {
+    document.getElementById("board-error").textContent = failed.error.message;
+  }
+  loadCards();
+}
+
 document.querySelectorAll(".column").forEach((column) => {
+  const container = column.querySelector(".cards");
+
   column.addEventListener("dragover", (event) => {
     event.preventDefault();
     column.classList.add("over");
+    const after = getCardAfter(container, event.clientY);
+    container.insertBefore(dropLine, after);
   });
 
-  column.addEventListener("dragleave", () => {
-    column.classList.remove("over");
+  column.addEventListener("dragleave", (event) => {
+    if (!column.contains(event.relatedTarget)) {
+      column.classList.remove("over");
+      dropLine.remove();
+    }
   });
 
   column.addEventListener("drop", (event) => {
@@ -224,7 +273,18 @@ document.querySelectorAll(".column").forEach((column) => {
     column.classList.remove("over");
 
     const id = event.dataTransfer.getData("text/plain");
-    if (id) moveCard(id, column.dataset.status);
+    if (!id) return;
+
+    const after = getCardAfter(container, event.clientY);
+    const ids = [...container.querySelectorAll(".card:not(.dragging)")].map(
+      (card) => card.dataset.id,
+    );
+    const index = after ? ids.indexOf(after.dataset.id) : ids.length;
+    ids.splice(index, 0, id);
+
+    dropLine.remove();
+    placeCard(id, column.dataset.status, ids);
   });
 });
+
 start();
