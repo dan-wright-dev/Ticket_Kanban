@@ -49,7 +49,9 @@ function addCardToDom(card) {
       ),
     );
   }
-
+  actions.appendChild(
+    makeButton("Edit", "Edit title", () => startEdit(card, title)),
+  );
   const deleteButton = makeButton("Delete", "Delete card", () =>
     deleteCard(card.id),
   );
@@ -80,6 +82,47 @@ async function loadCards() {
   });
 
   data.forEach(addCardToDom);
+}
+function startEdit(card, titleEl) {
+  const input = document.createElement("input");
+  input.type = "text";
+  input.value = card.title;
+  input.maxLength = 200;
+  input.className = "edit-input";
+
+  titleEl.parentElement.draggable = false;
+  titleEl.replaceWith(input);
+  input.focus();
+  input.select();
+
+  let finished = false;
+
+  async function save() {
+    if (finished) return;
+    finished = true;
+
+    const newTitle = input.value.trim();
+    if (newTitle && newTitle !== card.title) {
+      const { error } = await db
+        .from("cards")
+        .update({ title: newTitle })
+        .eq("id", card.id);
+      if (error) {
+        document.getElementById("board-error").textContent = error.message;
+      }
+    }
+    loadCards();
+  }
+
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") save();
+    if (event.key === "Escape") {
+      finished = true;
+      loadCards();
+    }
+  });
+
+  input.addEventListener("blur", save);
 }
 async function moveCard(id, status) {
   const { error } = await db.from("cards").update({ status }).eq("id", id);
