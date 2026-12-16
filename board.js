@@ -29,6 +29,12 @@ function addCardToDom(card) {
   const title = document.createElement("p");
   title.textContent = card.title;
   el.appendChild(title);
+  if (card.description) {
+    const description = document.createElement("p");
+    description.className = "description";
+    description.textContent = card.description;
+    el.appendChild(description);
+  }
 
   const actions = document.createElement("div");
   actions.className = "actions";
@@ -50,7 +56,7 @@ function addCardToDom(card) {
     );
   }
   actions.appendChild(
-    makeButton("Edit", "Edit title", () => startEdit(card, title)),
+    makeButton("Edit", "Edit card", () => startEdit(card, el)),
   );
   const deleteButton = makeButton("Delete", "Delete card", () =>
     deleteCard(card.id),
@@ -83,46 +89,70 @@ async function loadCards() {
 
   data.forEach(addCardToDom);
 }
-function startEdit(card, titleEl) {
-  const input = document.createElement("input");
-  input.type = "text";
-  input.value = card.title;
-  input.maxLength = 200;
-  input.className = "edit-input";
+function startEdit(card, cardEl) {
+  const form = document.createElement("form");
+  form.className = "edit-form";
 
-  titleEl.parentElement.draggable = false;
-  titleEl.replaceWith(input);
-  input.focus();
-  input.select();
+  const titleInput = document.createElement("input");
+  titleInput.type = "text";
+  titleInput.value = card.title;
+  titleInput.maxLength = 200;
+  titleInput.required = true;
+  titleInput.setAttribute("aria-label", "Title");
 
-  let finished = false;
+  const descriptionInput = document.createElement("textarea");
+  descriptionInput.value = card.description || "";
+  descriptionInput.rows = 3;
+  descriptionInput.maxLength = 2000;
+  descriptionInput.placeholder = "Description (optional)";
+  descriptionInput.setAttribute("aria-label", "Description");
 
-  async function save() {
-    if (finished) return;
-    finished = true;
+  const buttons = document.createElement("div");
+  buttons.className = "actions";
 
-    const newTitle = input.value.trim();
-    if (newTitle && newTitle !== card.title) {
-      const { error } = await db
-        .from("cards")
-        .update({ title: newTitle })
-        .eq("id", card.id);
-      if (error) {
-        document.getElementById("board-error").textContent = error.message;
-      }
+  const saveButton = document.createElement("button");
+  saveButton.type = "submit";
+  saveButton.textContent = "Save";
+  saveButton.classList.add("save");
+
+  const cancelButton = makeButton("Cancel", "Cancel editing", () =>
+    loadCards(),
+  );
+
+  buttons.appendChild(saveButton);
+  buttons.appendChild(cancelButton);
+
+  form.appendChild(titleInput);
+  form.appendChild(descriptionInput);
+  form.appendChild(buttons);
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const title = titleInput.value.trim();
+    if (!title) return;
+    const description = descriptionInput.value.trim();
+
+    const { error } = await db
+      .from("cards")
+      .update({ title, description: description || null })
+      .eq("id", card.id);
+
+    if (error) {
+      document.getElementById("board-error").textContent = error.message;
+      return;
     }
     loadCards();
-  }
-
-  input.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") save();
-    if (event.key === "Escape") {
-      finished = true;
-      loadCards();
-    }
   });
 
-  input.addEventListener("blur", save);
+  form.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") loadCards();
+  });
+
+  cardEl.draggable = false;
+  cardEl.textContent = "";
+  cardEl.appendChild(form);
+  titleInput.focus();
 }
 async function moveCard(id, status) {
   const { error } = await db.from("cards").update({ status }).eq("id", id);

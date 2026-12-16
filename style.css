@@ -174,7 +174,28 @@ header {
     background: #e6f4f1;
 }
 
-.edit-input {
-    width: 100%;
-    margin-bottom: 0.5rem;
+.card .description {
+    margin: 0 0 0.5rem;
+    color: var(--muted);
+    font-size: 0.9rem;
+    white-space: pre-wrap;
+}
+
+.edit-form {
+    display: grid;
+    gap: 0.5rem;
+}
+
+.edit-form textarea {
+    font: inherit;
+    padding: 0.6rem 0.7rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    resize: vertical;
+}
+
+.edit-form .save {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: white;
 }
