@@ -11,6 +11,56 @@ function showError(error) {
 }
 
 // ---------- Boards ----------
+const STATUS_LABELS = { todo: 'To do', doing: 'Doing', done: 'Done' };
+
+async function toggleHistory(card, cardEl) {
+    const existing = cardEl.querySelector('.history');
+    if (existing) {
+        existing.remove();
+        return;
+    }
+
+    const panel = document.createElement('ul');
+    panel.className = 'history';
+    cardEl.appendChild(panel);
+
+    const { data, error } = await db
+        .from('card_events')
+        .select('*')
+        .eq('card_id', card.id)
+        .order('moved_at');
+
+    if (error) {
+        showError(error);
+        panel.remove();
+        return;
+    }
+
+    if (data.length === 0) {
+        const empty = document.createElement('li');
+        empty.textContent = 'No history yet';
+        panel.appendChild(empty);
+        return;
+    }
+
+    data.forEach((event) => {
+        const to = STATUS_LABELS[event.to_status] || event.to_status;
+        const from = event.from_status ? (STATUS_LABELS[event.from_status] || event.from_status) : null;
+
+        const item = document.createElement('li');
+        item.textContent = from ? `${from} → ${to} ` : `Created in ${to} `;
+
+        const time = document.createElement('time');
+        time.dateTime = event.moved_at;
+        time.textContent = new Date(event.moved_at).toLocaleString('en-GB', {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+        });
+
+        item.appendChild(time);
+        panel.appendChild(item);
+    });
+}
 
 async function loadBoards(selectId) {
     const { data, error } = await db.from('boards').select('*').order('created_at');
@@ -151,7 +201,7 @@ function addCardToDom(card) {
     if (position < STATUSES.length - 1) {
         actions.appendChild(makeButton('▶', 'Move forward', () => moveCard(card.id, STATUSES[position + 1])));
     }
-
+    actions.appendChild(makeButton('History', 'Show history', () => toggleHistory(card, el)));
     actions.appendChild(makeButton('Edit', 'Edit card', () => startEdit(card, el)));
 
     const deleteButton = makeButton('Delete', 'Delete card', () => deleteCard(card.id));
