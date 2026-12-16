@@ -44,15 +44,15 @@ async function loadBoards(selectId) {
         boardSelect.appendChild(option);
     });
 
-    const wanted = selectId || localStorage.getItem('kanabn-board');
+    const wanted = selectId || localStorage.getItem('Kanban-board');
     currentBoardId = boards.some((board) => board.id === wanted) ? wanted : boards[0].id;
     boardSelect.value = currentBoardId;
-    localStorage.setItem('kanabn-board', currentBoardId);
+    localStorage.setItem('Kanban-board', currentBoardId);
 }
 
 boardSelect.addEventListener('change', () => {
     currentBoardId = boardSelect.value;
-    localStorage.setItem('kanabn-board', currentBoardId);
+    localStorage.setItem('Kanban-board', currentBoardId);
     loadCards();
 });
 

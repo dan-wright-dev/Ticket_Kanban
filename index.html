@@ -1,22 +1,28 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kanabn</title>
+    <title>Kanban</title>
+    <script src="theme.js"></script>
     <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
     <section id="board-view" hidden>
         <header>
-            <h1>Kanabn</h1>
+            <h1>Kanban</h1>
             <div class="board-picker">
                 <select id="board-select" aria-label="Board"></select>
                 <button id="new-board" type="button">New</button>
                 <button id="rename-board" type="button">Rename</button>
                 <button id="delete-board" type="button">Delete</button>
             </div>
-            <button id="signout" type="button">Sign out</button>
+            <div class="header-actions">
+                <button id="theme-toggle" type="button" aria-label="Switch theme"></button>
+                <button id="signout" type="button">Sign out</button>
+            </div>
         </header>
 
         <form id="add-form">
@@ -46,4 +52,5 @@
     <script src="supabase-client.js"></script>
     <script src="board.js"></script>
 </body>
+
 </html>
