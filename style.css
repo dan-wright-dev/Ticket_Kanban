@@ -1,0 +1,175 @@
+:root {
+    --paper: #e9eef2;
+    --ink: #1b2733;
+    --muted: #5d6c7a;
+    --panel: #f7f9fb;
+    --line: #c9d3dc;
+    --accent: #0f766e;
+    --danger: #b42318;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Segoe UI", system-ui, sans-serif;
+    line-height: 1.4;
+}
+
+h1 {
+    margin: 0;
+    font-size: 1.5rem;
+}
+
+input,
+button {
+    font: inherit;
+}
+
+input {
+    padding: 0.6rem 0.7rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+}
+
+button {
+    padding: 0.6rem 1rem;
+    border: 0;
+    border-radius: 6px;
+    background: var(--accent);
+    color: white;
+    cursor: pointer;
+}
+
+#login-form {
+    max-width: 22rem;
+    margin: 12vh auto 0;
+    padding: 2rem;
+    display: grid;
+    gap: 1rem;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+
+#login-form label {
+    display: grid;
+    gap: 0.3rem;
+    color: var(--muted);
+}
+
+#login-error {
+    margin: 0;
+    color: var(--danger);
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem 1.25rem;
+}
+
+#signout {
+    background: transparent;
+    color: var(--ink);
+    border: 1px solid var(--line);
+}
+
+#add-form {
+    display: flex;
+    gap: 0.5rem;
+    max-width: 40rem;
+    padding: 0 1.25rem;
+}
+
+#new-title {
+    flex: 1;
+}
+
+#board-error {
+    margin: 0.5rem 0 0;
+    padding: 0 1.25rem;
+    min-height: 1.2em;
+    color: var(--danger);
+}
+
+.board {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    padding: 1rem 1.25rem 2rem;
+    align-items: start;
+}
+
+.column {
+    min-height: 10rem;
+    padding: 1rem;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+
+.column h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1rem;
+}
+
+@media (max-width: 700px) {
+    .board {
+        grid-template-columns: 1fr;
+    }
+}
+
+.cards {
+    display: grid;
+    gap: 0.6rem;
+    min-height: 3rem;
+}
+
+.card {
+    padding: 0.6rem 0.7rem;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow-wrap: anywhere;
+}
+
+.card p {
+    margin: 0 0 0.5rem;
+}
+
+.actions {
+    display: flex;
+    gap: 0.35rem;
+}
+
+.actions button {
+    padding: 0.2rem 0.55rem;
+    font-size: 0.85rem;
+    background: transparent;
+    color: var(--ink);
+    border: 1px solid var(--line);
+}
+
+.actions .delete {
+    margin-left: auto;
+    color: var(--danger);
+}
+
+.card {
+    cursor: grab;
+}
+
+.card.dragging {
+    opacity: 0.4;
+}
+
+.column.over {
+    border-color: var(--accent);
+    background: #e6f4f1;
+}

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kanban</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <section id="board-view" hidden>
+        <header>
+            <h1>Kanban</h1>
+            <button id="signout" type="button">Sign out</button>
+        </header>
+
+        <form id="add-form">
+            <input id="new-title" type="text" placeholder="What needs doing?" maxlength="200" required>
+            <button type="submit">Add card</button>
+        </form>
+
+        <p id="board-error"></p>
+
+        <main class="board">
+            <div class="column" data-status="todo">
+                <h2>To do</h2>
+                <div class="cards"></div>
+            </div>
+            <div class="column" data-status="doing">
+                <h2>Doing</h2>
+                <div class="cards"></div>
+            </div>
+            <div class="column" data-status="done">
+                <h2>Done</h2>
+                <div class="cards"></div>
+            </div>
+        </main>
+    </section>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+    <script src="supabase-client.js"></script>
+    <script src="board.js"></script>
+</body>
+
+</html>
