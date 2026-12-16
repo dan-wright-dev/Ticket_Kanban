@@ -199,3 +199,10 @@ header {
     border-color: var(--accent);
     color: white;
 }
+
+.drop-line {
+    height: 3px;
+    background: var(--accent);
+    border-radius: 2px;
+    pointer-events: none;
+}
