@@ -178,7 +178,10 @@ function addCardToDom(card) {
     el.addEventListener('dragend', () => {
         el.classList.remove('dragging');
     });
-
+    const ticket = document.createElement('p');
+    ticket.className = 'ticket';
+    ticket.textContent = `#${card.ticket_number}`;
+    el.appendChild(ticket);
     const title = document.createElement('p');
     title.textContent = card.title;
     el.appendChild(title);
