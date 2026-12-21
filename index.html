@@ -20,6 +20,7 @@
                 <button id="delete-board" type="button">Delete</button>
             </div>
             <div class="header-actions">
+                <button id="trash-toggle" type="button" aria-expanded="false">Trash (0)</button>
                 <button id="theme-toggle" type="button" aria-label="Switch theme"></button>
                 <button id="signout" type="button">Sign out</button>
             </div>
@@ -37,8 +38,7 @@
                 <div class="column-header">
                     <h2>Backlog</h2>
                     <span class="count" aria-label="0 cards">0</span>
-                    <button type="button" class="column-add" aria-label="Add card to Backlog"
-                        title="Add card">+</button>
+                    <button type="button" class="column-add" aria-label="Add card to Backlog" title="Add card">+</button>
                 </div>
                 <div class="cards"></div>
             </div>
@@ -75,6 +75,14 @@
                 <div class="cards"></div>
             </div>
         </main>
+
+        <aside id="trash-drawer" class="trash-drawer" hidden aria-label="Deleted cards">
+            <div class="trash-header">
+                <h2>Deleted cards</h2>
+                <button id="close-trash" type="button" aria-label="Close trash">✕</button>
+            </div>
+            <div id="trash-list" class="trash-list"></div>
+        </aside>
     </section>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>

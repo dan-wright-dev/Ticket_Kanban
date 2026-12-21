@@ -4,6 +4,10 @@ const boardView = document.getElementById('board-view');
 const boardSelect = document.getElementById('board-select');
 const boardError = document.getElementById('board-error');
 
+const trashToggle = document.getElementById('trash-toggle');
+const trashDrawer = document.getElementById('trash-drawer');
+const trashList = document.getElementById('trash-list');
+
 let currentBoardId = null;
 
 function showError(error) {
@@ -17,6 +21,7 @@ const STATUS_LABELS = {
     doing: 'Doing',
     review: 'Review',
     done: 'Done',
+    deleted: 'Deleted',
 };
 
 function updateColumnCounts() {
@@ -27,6 +32,18 @@ function updateColumnCounts() {
         badge.textContent = String(count);
         badge.setAttribute('aria-label', `${count} ${count === 1 ? 'card' : 'cards'}`);
     });
+}
+
+async function refreshTrashCount() {
+    if (!currentBoardId || !trashToggle) return;
+    const { count, error } = await db
+        .from('cards')
+        .select('id', { count: 'exact', head: true })
+        .eq('board_id', currentBoardId)
+        .eq('status', 'deleted');
+
+    if (error) return;
+    trashToggle.textContent = `Trash (${count ?? 0})`;
 }
 
 async function toggleHistory(card, cardEl) {
@@ -116,10 +133,11 @@ async function loadBoards(selectId) {
     localStorage.setItem('Kanban-board', currentBoardId);
 }
 
-boardSelect.addEventListener('change', () => {
+boardSelect.addEventListener('change', async () => {
     currentBoardId = boardSelect.value;
     localStorage.setItem('Kanban-board', currentBoardId);
-    loadCards();
+    await loadCards();
+    if (trashDrawer && !trashDrawer.hidden) await loadTrash();
 });
 
 document.getElementById('new-board').addEventListener('click', async () => {
@@ -133,7 +151,8 @@ document.getElementById('new-board').addEventListener('click', async () => {
         return;
     }
     await loadBoards(data.id);
-    loadCards();
+    await loadCards();
+    if (trashDrawer && !trashDrawer.hidden) await loadTrash();
 });
 
 document.getElementById('rename-board').addEventListener('click', async () => {
@@ -166,7 +185,8 @@ document.getElementById('delete-board').addEventListener('click', async () => {
         return;
     }
     await loadBoards();
-    loadCards();
+    await loadCards();
+    if (trashDrawer && !trashDrawer.hidden) await loadTrash();
 });
 
 // ---------- Showing cards ----------
@@ -225,7 +245,7 @@ function addCardToDom(card) {
     actions.appendChild(makeButton('History', 'Show history', () => toggleHistory(card, el)));
     actions.appendChild(makeButton('Edit', 'Edit card', () => startEdit(card, el)));
 
-    const deleteButton = makeButton('Delete', 'Delete card', () => deleteCard(card.id));
+    const deleteButton = makeButton('Delete', 'Delete card', () => deleteCard(card));
     deleteButton.classList.add('delete');
     actions.appendChild(deleteButton);
 
@@ -242,6 +262,7 @@ async function loadCards() {
         .from('cards')
         .select('*')
         .eq('board_id', currentBoardId)
+        .neq('status', 'deleted')
         .order('position')
         .order('created_at');
 
@@ -257,7 +278,92 @@ async function loadCards() {
 
     data.forEach(addCardToDom);
     updateColumnCounts();
+    await refreshTrashCount();
 }
+
+// ---------- Trash drawer ----------
+
+async function loadTrash() {
+    const { data, error } = await db
+        .from('cards')
+        .select('*')
+        .eq('board_id', currentBoardId)
+        .eq('status', 'deleted')
+        .order('position', { ascending: false });
+
+    if (error) {
+        showError(error);
+        return;
+    }
+
+    trashList.textContent = '';
+    if (!data.length) {
+        const empty = document.createElement('p');
+        empty.className = 'trash-empty';
+        empty.textContent = 'No deleted cards on this board.';
+        trashList.appendChild(empty);
+        return;
+    }
+
+    data.forEach((card) => {
+        const item = document.createElement('div');
+        item.className = 'card';
+
+        const ticket = document.createElement('p');
+        ticket.className = 'ticket';
+        ticket.textContent = `#${card.ticket_number}`;
+
+        const title = document.createElement('p');
+        title.textContent = card.title;
+
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+        actions.appendChild(makeButton('Restore', 'Restore card', () => restoreCard(card.id, 'backlog')));
+
+        const purgeBtn = makeButton('Delete forever', 'Permanently delete card', () => purgeCard(card.id));
+        purgeBtn.classList.add('delete');
+        actions.appendChild(purgeBtn);
+
+        item.append(ticket, title, actions);
+        trashList.appendChild(item);
+    });
+}
+
+async function restoreCard(id, targetStatus = 'backlog') {
+    const position = await nextPosition(targetStatus);
+    const { error } = await db
+        .from('cards')
+        .update({ status: targetStatus, position })
+        .eq('id', id);
+
+    if (error) {
+        showError(error);
+        return;
+    }
+    await Promise.all([loadCards(), loadTrash()]);
+}
+
+async function purgeCard(id) {
+    if (!confirm("Permanently delete this card? This can't be undone.")) return;
+    const { error } = await db.from('cards').delete().eq('id', id);
+    if (error) {
+        showError(error);
+        return;
+    }
+    await Promise.all([loadTrash(), refreshTrashCount()]);
+}
+
+trashToggle?.addEventListener('click', async () => {
+    const opening = trashDrawer.hidden;
+    trashDrawer.hidden = !opening;
+    trashToggle.setAttribute('aria-expanded', String(opening));
+    if (opening) await loadTrash();
+});
+
+document.getElementById('close-trash')?.addEventListener('click', () => {
+    trashDrawer.hidden = true;
+    trashToggle.setAttribute('aria-expanded', 'false');
+});
 
 // ---------- Adding, editing, moving, deleting ----------
 
@@ -433,14 +539,21 @@ async function moveCard(id, status) {
     loadCards();
 }
 
-async function deleteCard(id) {
-    const { error } = await db.from('cards').delete().eq('id', id);
+async function deleteCard(card) {
+    if (!confirm(`Move "${card.title}" to Trash?`)) return;
+
+    const position = await nextPosition('deleted');
+    const { error } = await db
+        .from('cards')
+        .update({ status: 'deleted', position })
+        .eq('id', card.id);
 
     if (error) {
         showError(error);
         return;
     }
-    loadCards();
+    await loadCards();
+    if (trashDrawer && !trashDrawer.hidden) await loadTrash();
 }
 
 // ---------- Drag and drop ----------

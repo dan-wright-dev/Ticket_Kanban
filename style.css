@@ -10,6 +10,7 @@
   --accent: #4f46e5;
   --danger: #b42318;
   --over: #e8e9fb;
+  --done: #16a34a;
 }
 
 :root[data-theme="dark"] {
@@ -24,9 +25,12 @@
   --accent: #5558e8;
   --danger: #f87171;
   --over: #1b2a4a;
+  --done: #22c55e;
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
@@ -46,6 +50,7 @@ h1 {
   margin: 0;
   font-size: 1.5rem;
 }
+
 input,
 button {
   font: inherit;
@@ -119,8 +124,17 @@ header {
   padding: 1rem 1.25rem;
 }
 
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
 #signout,
-#theme-toggle {
+#theme-toggle,
+#trash-toggle,
+#close-trash {
   background: transparent;
   color: var(--ink);
   border: 1px solid var(--line);
@@ -203,8 +217,8 @@ header {
 
 .column h2 {
   margin: 0;
-  font-size: 1rem;
   margin-right: auto;
+  font-size: 1rem;
 }
 
 .count {
@@ -233,6 +247,17 @@ header {
   border-color: var(--accent);
 }
 
+.column.over {
+  border-color: var(--accent);
+  background: var(--over);
+}
+
+.cards {
+  display: grid;
+  gap: 0.6rem;
+  min-height: 3rem;
+}
+
 .inline-add-form {
   display: grid;
   gap: 0.45rem;
@@ -245,17 +270,6 @@ header {
 
 .inline-add-form .actions {
   justify-content: flex-end;
-}
-
-.column.over {
-  border-color: var(--accent);
-  background: var(--over);
-}
-
-.cards {
-  display: grid;
-  gap: 0.6rem;
-  min-height: 3rem;
 }
 
 /* ---------- Cards ---------- */
@@ -283,6 +297,28 @@ header {
   white-space: pre-wrap;
 }
 
+.column[data-status="done"] .card {
+  position: relative;
+  padding-right: 2.1rem;
+}
+
+.column[data-status="done"] .card::before {
+  content: "✓";
+  position: absolute;
+  top: 0.6rem;
+  right: 0.65rem;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--done);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -300,6 +336,21 @@ header {
 .actions .delete {
   margin-left: auto;
   color: var(--danger);
+}
+
+.actions button:hover {
+  border-color: var(--accent);
+}
+
+.actions .delete:hover {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
+}
+
+.ticket {
+  font-size: 0.8em;
+  opacity: 0.6;
+  margin: 0 0 4px;
 }
 
 .drop-line {
@@ -349,6 +400,48 @@ header {
   color: white;
 }
 
+/* ---------- Trash drawer ---------- */
+
+.trash-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: min(24rem, 92vw);
+  height: 100vh;
+  padding: 1rem;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.2);
+  overflow-y: auto;
+  z-index: 20;
+}
+
+.trash-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.trash-header h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.trash-list {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.trash-list .card {
+  cursor: default;
+}
+
+.trash-empty {
+  color: var(--muted);
+  margin: 0;
+}
+
 /* ---------- Small screens ---------- */
 
 @media (max-width: 700px) {
@@ -365,41 +458,4 @@ header {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-}
-.actions button:hover {
-  border-color: var(--accent);
-}
-
-.actions .delete:hover {
-  border-color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 15%, transparent);
-}
-
-.ticket {
-  font-size: 0.8em;
-  opacity: 0.6;
-  margin: 0 0 4px;
-}
-/* ---------- Done column check badge ---------- */
-
-.column[data-status="done"] .card {
-  position: relative;
-  padding-right: 2.1rem;
-}
-
-.column[data-status="done"] .card::before {
-  content: "✓";
-  position: absolute;
-  top: 0.6rem;
-  right: 0.65rem;
-  width: 1.15rem;
-  height: 1.15rem;
-  border-radius: 999px;
-  display: grid;
-  place-items: center;
-  background: #16a34a;
-  color: #ffffff;
-  font-size: 0.72rem;
-  font-weight: 700;
-  line-height: 1;
 }
