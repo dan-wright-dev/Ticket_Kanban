@@ -73,7 +73,8 @@ button:hover {
   filter: brightness(1.12);
 }
 
-input {
+input,
+select {
   padding: 0.6rem 0.7rem;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -309,13 +310,19 @@ header {
 
 #add-form {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
-  max-width: 40rem;
+  max-width: 48rem;
   padding: 0 1.25rem;
 }
 
 #new-title {
-  flex: 1;
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+#new-type {
+  min-width: 8.5rem;
 }
 
 #board-error {
@@ -485,9 +492,67 @@ header {
   margin: 0 0 0.35rem;
 }
 
+.card-meta-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
 .card-meta .ticket {
   margin: 0;
 }
+
+.type-badge {
+  padding: 0.08rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: capitalize;
+  border: 1px solid transparent;
+}
+
+.type-feature {
+  background: color-mix(in srgb, #4f46e5 14%, transparent);
+  color: #3730a3;
+  border-color: color-mix(in srgb, #4f46e5 34%, transparent);
+}
+
+.type-bug {
+  background: color-mix(in srgb, #dc2626 14%, transparent);
+  color: #b91c1c;
+  border-color: color-mix(in srgb, #dc2626 36%, transparent);
+}
+
+.type-enhancement {
+  background: color-mix(in srgb, #0284c7 14%, transparent);
+  color: #0369a1;
+  border-color: color-mix(in srgb, #0284c7 34%, transparent);
+}
+
+.type-chore {
+  background: color-mix(in srgb, var(--muted) 16%, transparent);
+  color: var(--muted);
+  border-color: color-mix(in srgb, var(--muted) 35%, transparent);
+}
+
+.type-spike {
+  background: color-mix(in srgb, #7c3aed 14%, transparent);
+  color: #5b21b6;
+  border-color: color-mix(in srgb, #7c3aed 34%, transparent);
+}
+
+.type-docs {
+  background: color-mix(in srgb, #0d9488 14%, transparent);
+  color: #0f766e;
+  border-color: color-mix(in srgb, #0d9488 34%, transparent);
+}
+
+:root[data-theme="dark"] .type-feature { color: #a5b4fc; }
+:root[data-theme="dark"] .type-bug { color: #fca5a5; }
+:root[data-theme="dark"] .type-enhancement { color: #7dd3fc; }
+:root[data-theme="dark"] .type-spike { color: #c4b5fd; }
+:root[data-theme="dark"] .type-docs { color: #5eead4; }
 
 .priority-badge {
   padding: 0.1rem 0.45rem;
@@ -704,41 +769,6 @@ header {
   display: block;
   font-size: 0.8rem;
   opacity: 0.85;
-}
-
-/* ---------- Edit form ---------- */
-
-.edit-form {
-  display: grid;
-  gap: 0.5rem;
-}
-
-.edit-form label {
-  display: grid;
-  gap: 0.2rem;
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-
-.edit-form textarea,
-.edit-form select,
-.edit-form input {
-  font: inherit;
-  padding: 0.55rem 0.65rem;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--card);
-  color: var(--ink);
-}
-
-.edit-form textarea {
-  resize: vertical;
-}
-
-.edit-form .save {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: white;
 }
 
 /* ---------- Card detail panel ---------- */

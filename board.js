@@ -1,5 +1,6 @@
 const STATUSES = ['backlog', 'todo', 'doing', 'review', 'done'];
 const PRIORITIES = ['low', 'medium', 'high'];
+const TICKET_TYPES = ['feature', 'bug', 'enhancement', 'chore', 'spike', 'docs'];
 const TAG_COLOR_COUNT = 6;
 const MOBILE_BREAKPOINT = 820;
 
@@ -130,6 +131,19 @@ const STATUS_LABELS = {
     deleted: 'Deleted',
 };
 
+const TYPE_LABELS = {
+    feature: 'Feature',
+    bug: 'Bug',
+    enhancement: 'Enhancement',
+    chore: 'Chore',
+    spike: 'Spike',
+    docs: 'Docs',
+};
+
+function normalizeType(type) {
+    return TICKET_TYPES.includes(type) ? type : 'feature';
+}
+
 function getCurrentBoard() {
     return boardsCache.find((board) => board.id === currentBoardId) || null;
 }
@@ -172,7 +186,8 @@ function cardMatchesQuery(card, query) {
     const title = (card.title || '').toLowerCase();
     const description = (card.description || '').toLowerCase();
     const tags = Array.isArray(card.tags) ? card.tags.join(' ').toLowerCase() : '';
-    return title.includes(query) || description.includes(query) || tags.includes(query);
+    const type = normalizeType(card.type).toLowerCase();
+    return title.includes(query) || description.includes(query) || tags.includes(query) || type.includes(query);
 }
 
 function updateBoardHeading(cards = loadedCards) {
@@ -337,7 +352,7 @@ async function renderCardPanelView(card) {
 
     const metaGrid = document.createElement('div');
     metaGrid.className = 'panel-meta-grid';
-    metaGrid.appendChild(makePriorityBadge(card.priority));
+    metaGrid.append(makeTypeBadge(card.type), makePriorityBadge(card.priority));
 
     const dueEl = makeDueDateBadge(card.due_date, card.status);
     if (dueEl) metaGrid.appendChild(dueEl);
@@ -440,6 +455,20 @@ function renderCardPanelEdit(card) {
     statusSelect.value = STATUSES.includes(card.status) ? card.status : 'todo';
     statusLabel.appendChild(statusSelect);
 
+    const typeLabel = document.createElement('label');
+    typeLabel.textContent = 'Type';
+    const typeSelect = document.createElement('select');
+    TICKET_TYPES.forEach((type) => {
+        const option = document.createElement('option');
+        option.value = type;
+        option.textContent = TYPE_LABELS[type] || type;
+        typeSelect.appendChild(option);
+    });
+    typeSelect.value = normalizeType(card.type);
+    typeLabel.appendChild(typeSelect);
+
+    row.append(statusLabel, typeLabel);
+
     const priorityLabel = document.createElement('label');
     priorityLabel.textContent = 'Priority';
     const prioritySelect = document.createElement('select');
@@ -452,14 +481,16 @@ function renderCardPanelEdit(card) {
     prioritySelect.value = PRIORITIES.includes(card.priority) ? card.priority : 'medium';
     priorityLabel.appendChild(prioritySelect);
 
-    row.append(statusLabel, priorityLabel);
-
     const dueLabel = document.createElement('label');
     dueLabel.textContent = 'Due date';
     const dueInput = document.createElement('input');
     dueInput.type = 'date';
     dueInput.value = parseDateParts(card.due_date) ? card.due_date : '';
     dueLabel.appendChild(dueInput);
+
+    const metaRow = document.createElement('div');
+    metaRow.className = 'panel-row-2';
+    metaRow.append(priorityLabel, dueLabel);
 
     const tagsLabel = document.createElement('label');
     tagsLabel.textContent = 'Tags (comma separated)';
@@ -492,7 +523,7 @@ function renderCardPanelEdit(card) {
     });
 
     actions.append(saveBtn, cancelBtn, deleteBtn);
-    form.append(titleLabel, descLabel, row, dueLabel, tagsLabel, actions);
+    form.append(titleLabel, descLabel, row, metaRow, tagsLabel, actions);
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
@@ -503,6 +534,7 @@ function renderCardPanelEdit(card) {
         const updates = {
             title,
             description: descInput.value.trim() || null,
+            type: typeSelect.value,
             priority: prioritySelect.value,
             due_date: dueInput.value || null,
             tags: parseTags(tagsInput.value),
@@ -655,6 +687,15 @@ function makeButton(label, ariaLabel, onClick) {
     return button;
 }
 
+function makeTypeBadge(type) {
+    const value = normalizeType(type);
+    const badge = document.createElement('span');
+    badge.className = `type-badge type-${value}`;
+    badge.textContent = TYPE_LABELS[value] || value;
+    badge.setAttribute('aria-label', `Type: ${TYPE_LABELS[value] || value}`);
+    return badge;
+}
+
 function makePriorityBadge(priority) {
     const value = PRIORITIES.includes(priority) ? priority : 'medium';
     const badge = document.createElement('span');
@@ -793,11 +834,15 @@ function addCardToDom(card) {
     const meta = document.createElement('div');
     meta.className = 'card-meta';
 
+    const metaLeft = document.createElement('div');
+    metaLeft.className = 'card-meta-left';
+
     const ticket = document.createElement('p');
     ticket.className = 'ticket';
     ticket.textContent = `#${card.ticket_number}`;
 
-    meta.append(ticket, makePriorityBadge(card.priority));
+    metaLeft.append(ticket, makeTypeBadge(card.type));
+    meta.append(metaLeft, makePriorityBadge(card.priority));
     el.appendChild(meta);
 
     const title = document.createElement('p');
@@ -932,10 +977,14 @@ async function loadTrash() {
         const meta = document.createElement('div');
         meta.className = 'card-meta';
 
+        const metaLeft = document.createElement('div');
+        metaLeft.className = 'card-meta-left';
+
         const ticket = document.createElement('p');
         ticket.className = 'ticket';
         ticket.textContent = `#${card.ticket_number}`;
-        meta.append(ticket, makePriorityBadge(card.priority));
+        metaLeft.append(ticket, makeTypeBadge(card.type));
+        meta.append(metaLeft, makePriorityBadge(card.priority));
 
         const title = document.createElement('p');
         title.textContent = card.title;
@@ -1014,11 +1063,13 @@ document.getElementById('add-form').addEventListener('submit', async (event) => 
     event.preventDefault();
 
     const input = document.getElementById('new-title');
+    const typeSelect = document.getElementById('new-type');
     const title = input.value.trim();
     if (!title) return;
 
+    const type = normalizeType(typeSelect?.value);
     const position = await nextPosition('todo');
-    const { error } = await db.from('cards').insert({ title, position, board_id: currentBoardId });
+    const { error } = await db.from('cards').insert({ title, type, position, board_id: currentBoardId });
 
     if (error) {
         showError(error);
@@ -1048,6 +1099,15 @@ function openInlineAdd(column, status) {
     input.required = true;
     input.setAttribute('aria-label', `New card in ${label}`);
 
+    const typeSelect = document.createElement('select');
+    typeSelect.setAttribute('aria-label', 'Ticket type');
+    TICKET_TYPES.forEach((type) => {
+        const option = document.createElement('option');
+        option.value = type;
+        option.textContent = TYPE_LABELS[type] || type;
+        typeSelect.appendChild(option);
+    });
+
     const actions = document.createElement('div');
     actions.className = 'actions';
 
@@ -1059,18 +1119,18 @@ function openInlineAdd(column, status) {
 
     actions.appendChild(submitBtn);
     actions.appendChild(cancelBtn);
-    form.appendChild(input);
-    form.appendChild(actions);
+    form.append(input, typeSelect, actions);
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
         const title = input.value.trim();
         if (!title) return;
 
+        const type = normalizeType(typeSelect.value);
         const position = await nextPosition(status);
         const { error } = await db
             .from('cards')
-            .insert({ title, status, position, board_id: currentBoardId });
+            .insert({ title, type, status, position, board_id: currentBoardId });
 
         if (error) {
             showError(error);

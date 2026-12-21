@@ -43,6 +43,14 @@
                 <div class="board-top-sticky">
                     <form id="add-form">
                         <input id="new-title" type="text" placeholder="What needs doing?" maxlength="200" required>
+                        <select id="new-type" aria-label="Ticket type">
+                            <option value="feature">Feature</option>
+                            <option value="bug">Bug</option>
+                            <option value="enhancement">Enhancement</option>
+                            <option value="chore">Chore</option>
+                            <option value="spike">Spike</option>
+                            <option value="docs">Docs</option>
+                        </select>
                         <button type="submit">Add card</button>
                     </form>
 
@@ -53,7 +61,7 @@
                         <p id="board-summary" class="board-summary"></p>
 
                         <div class="search-box">
-                            <input id="card-search" type="search" placeholder="Search title, description, tags..." aria-label="Search cards">
+                            <input id="card-search" type="search" placeholder="Search title, description, tags, type..." aria-label="Search cards">
                             <button id="clear-search" type="button" hidden aria-label="Clear search">✕</button>
                         </div>
                     </section>
