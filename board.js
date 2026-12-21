@@ -5,6 +5,8 @@ const TAG_COLOR_COUNT = 6;
 const boardView = document.getElementById('board-view');
 const boardSelect = document.getElementById('board-select');
 const boardError = document.getElementById('board-error');
+const boardTitleEl = document.getElementById('board-title');
+const boardSummaryEl = document.getElementById('board-summary');
 
 const trashToggle = document.getElementById('trash-toggle');
 const trashDrawer = document.getElementById('trash-drawer');
@@ -25,6 +27,22 @@ const STATUS_LABELS = {
     done: 'Done',
     deleted: 'Deleted',
 };
+
+function updateBoardHeading(cards = []) {
+    const selectedOption = boardSelect.options[boardSelect.selectedIndex];
+    const boardName = selectedOption ? selectedOption.textContent : 'Board';
+    if (boardTitleEl) {
+        boardTitleEl.textContent = boardName;
+    }
+
+    const completed = cards.filter((card) => card.status === 'done').length;
+    const active = cards.filter((card) => card.status !== 'done' && card.status !== 'deleted').length;
+    const activeWord = active === 1 ? 'active task' : 'active tasks';
+
+    if (boardSummaryEl) {
+        boardSummaryEl.textContent = `${active} ${activeWord} and ${completed} completed`;
+    }
+}
 
 function updateColumnCounts() {
     document.querySelectorAll('.column').forEach((column) => {
@@ -133,11 +151,13 @@ async function loadBoards(selectId) {
     currentBoardId = boards.some((board) => board.id === wanted) ? wanted : boards[0].id;
     boardSelect.value = currentBoardId;
     localStorage.setItem('Kanban-board', currentBoardId);
+    updateBoardHeading();
 }
 
 boardSelect.addEventListener('change', async () => {
     currentBoardId = boardSelect.value;
     localStorage.setItem('Kanban-board', currentBoardId);
+    updateBoardHeading();
     await loadCards();
     if (trashDrawer && !trashDrawer.hidden) await loadTrash();
 });
@@ -169,6 +189,7 @@ document.getElementById('rename-board').addEventListener('click', async () => {
         return;
     }
     await loadBoards(currentBoardId);
+    await loadCards();
 });
 
 document.getElementById('delete-board').addEventListener('click', async () => {
@@ -431,6 +452,7 @@ async function loadCards() {
 
     data.forEach(addCardToDom);
     updateColumnCounts();
+    updateBoardHeading(data);
     await refreshTrashCount();
 }
 
