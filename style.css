@@ -52,7 +52,9 @@ h1 {
 }
 
 input,
-button {
+button,
+textarea,
+select {
   font: inherit;
 }
 
@@ -79,7 +81,9 @@ input {
   color: var(--ink);
 }
 
-input:focus {
+input:focus,
+textarea:focus,
+select:focus {
   border-color: var(--accent);
   outline: none;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
@@ -143,6 +147,7 @@ header {
 #theme-toggle,
 #trash-toggle,
 #close-trash,
+#close-card-panel,
 #clear-search,
 #boards-toggle,
 #close-sidebar {
@@ -429,7 +434,12 @@ header {
   border: 1px solid var(--line);
   border-radius: 6px;
   overflow-wrap: anywhere;
-  cursor: grab;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.card:hover {
+  border-color: var(--accent);
 }
 
 .card.dragging {
@@ -710,6 +720,173 @@ header {
   color: white;
 }
 
+/* ---------- Card detail panel ---------- */
+
+.card-panel-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 24;
+}
+
+.card-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: min(34rem, 96vw);
+  height: 100vh;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  box-shadow: -10px 0 32px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+  z-index: 25;
+}
+
+.card-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+}
+
+.card-panel-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.card-panel-heading .ticket {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.status-pill {
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.card-panel-body {
+  padding: 1.25rem;
+  overflow-y: auto;
+  display: grid;
+  gap: 1.1rem;
+  align-content: start;
+}
+
+.panel-section {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.panel-section-title {
+  margin: 0;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.panel-title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.panel-description {
+  margin: 0;
+  white-space: pre-wrap;
+  color: var(--ink);
+}
+
+.panel-description.empty {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.panel-meta-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.panel-meta-grid .due-date,
+.panel-meta-grid .tags {
+  margin: 0;
+}
+
+.panel-edit-form {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.panel-edit-form label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.panel-edit-form input,
+.panel-edit-form textarea,
+.panel-edit-form select {
+  width: 100%;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+}
+
+.panel-edit-form textarea {
+  resize: vertical;
+  min-height: 6rem;
+}
+
+.panel-row-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.panel-actions .secondary {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+.panel-actions .delete {
+  margin-left: auto;
+  background: transparent;
+  color: var(--danger);
+  border: 1px solid var(--line);
+}
+
+.panel-actions .delete:hover {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+
 /* ---------- Trash drawer ---------- */
 
 .trash-drawer {
@@ -790,6 +967,10 @@ header {
 
   .column {
     scroll-snap-align: start;
+  }
+
+  .panel-row-2 {
+    grid-template-columns: 1fr;
   }
 }
 

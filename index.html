@@ -109,6 +109,19 @@
             </div>
             <div id="trash-list" class="trash-list"></div>
         </aside>
+
+        <div id="card-panel-backdrop" class="card-panel-backdrop" hidden></div>
+        <aside id="card-panel" class="card-panel" hidden aria-label="Card details">
+            <div class="card-panel-header">
+                <div class="card-panel-heading">
+                    <span id="card-panel-ticket" class="ticket"></span>
+                    <span id="card-panel-status" class="status-pill"></span>
+                </div>
+                <button id="close-card-panel" type="button" aria-label="Close card details">✕</button>
+            </div>
+
+            <div id="card-panel-body" class="card-panel-body"></div>
+        </aside>
     </section>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>

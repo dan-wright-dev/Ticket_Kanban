@@ -21,10 +21,18 @@ const trashToggle = document.getElementById('trash-toggle');
 const trashDrawer = document.getElementById('trash-drawer');
 const trashList = document.getElementById('trash-list');
 
+const cardPanel = document.getElementById('card-panel');
+const cardPanelBackdrop = document.getElementById('card-panel-backdrop');
+const cardPanelTicket = document.getElementById('card-panel-ticket');
+const cardPanelStatus = document.getElementById('card-panel-status');
+const cardPanelBody = document.getElementById('card-panel-body');
+const closeCardPanelBtn = document.getElementById('close-card-panel');
+
 let boardsCache = [];
 let currentBoardId = null;
 let loadedCards = [];
 let searchQuery = '';
+let activePanelCardId = null;
 
 function showError(error) {
     boardError.textContent = error ? error.message : '';
@@ -104,6 +112,7 @@ function renderBoardList() {
                 if (isMobileViewport()) setSidebarOpen(false);
                 return;
             }
+            closeCardPanel();
             currentBoardId = board.id;
             localStorage.setItem('Kanban-board', currentBoardId);
             renderBoardList();
@@ -207,34 +216,29 @@ async function refreshTrashCount() {
     trashToggle.textContent = `Trash (${count ?? 0})`;
 }
 
-async function toggleHistory(card, cardEl) {
-    const existing = cardEl.querySelector('.history');
-    if (existing) {
-        existing.remove();
-        return;
-    }
-
-    const panel = document.createElement('ul');
-    panel.className = 'history';
-    cardEl.appendChild(panel);
+async function fetchCardHistoryList(cardId) {
+    const list = document.createElement('ul');
+    list.className = 'history';
 
     const { data, error } = await db
         .from('card_events')
         .select('*')
-        .eq('card_id', card.id)
+        .eq('card_id', cardId)
         .order('moved_at');
 
     if (error) {
         showError(error);
-        panel.remove();
-        return;
+        const errItem = document.createElement('li');
+        errItem.textContent = 'Could not load history.';
+        list.appendChild(errItem);
+        return list;
     }
 
     if (data.length === 0) {
         const empty = document.createElement('li');
         empty.textContent = 'No history yet';
-        panel.appendChild(empty);
-        return;
+        list.appendChild(empty);
+        return list;
     }
 
     data.forEach((event) => {
@@ -252,9 +256,259 @@ async function toggleHistory(card, cardEl) {
         });
 
         item.appendChild(time);
-        panel.appendChild(item);
+        list.appendChild(item);
     });
+
+    return list;
 }
+
+async function toggleHistory(card, cardEl) {
+    const existing = cardEl.querySelector('.history');
+    if (existing) {
+        existing.remove();
+        return;
+    }
+
+    const panel = await fetchCardHistoryList(card.id);
+    cardEl.appendChild(panel);
+}
+
+// ---------- Card detail panel ----------
+
+function closeCardPanel() {
+    if (!cardPanel) return;
+    activePanelCardId = null;
+    cardPanel.hidden = true;
+    if (cardPanelBackdrop) cardPanelBackdrop.hidden = true;
+    cardPanelBody.textContent = '';
+}
+
+async function renderCardPanelView(card) {
+    cardPanelTicket.textContent = `#${card.ticket_number}`;
+    cardPanelStatus.textContent = STATUS_LABELS[card.status] || card.status;
+    cardPanelBody.textContent = '';
+
+    const titleEl = document.createElement('h3');
+    titleEl.className = 'panel-title';
+    titleEl.textContent = card.title;
+    cardPanelBody.appendChild(titleEl);
+
+    const metaGrid = document.createElement('div');
+    metaGrid.className = 'panel-meta-grid';
+    metaGrid.appendChild(makePriorityBadge(card.priority));
+
+    const dueEl = makeDueDateBadge(card.due_date, card.status);
+    if (dueEl) metaGrid.appendChild(dueEl);
+    cardPanelBody.appendChild(metaGrid);
+
+    const tagsEl = makeTagsList(card.tags);
+    if (tagsEl) {
+        const tagsSection = document.createElement('div');
+        tagsSection.className = 'panel-section';
+        const tagsLabel = document.createElement('p');
+        tagsLabel.className = 'panel-section-title';
+        tagsLabel.textContent = 'Tags';
+        tagsSection.append(tagsLabel, tagsEl);
+        cardPanelBody.appendChild(tagsSection);
+    }
+
+    const descSection = document.createElement('div');
+    descSection.className = 'panel-section';
+    const descLabel = document.createElement('p');
+    descLabel.className = 'panel-section-title';
+    descLabel.textContent = 'Description';
+    const descText = document.createElement('p');
+    descText.className = card.description ? 'panel-description' : 'panel-description empty';
+    descText.textContent = card.description || 'No description yet.';
+    descSection.append(descLabel, descText);
+    cardPanelBody.appendChild(descSection);
+
+    const actions = document.createElement('div');
+    actions.className = 'panel-actions';
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.textContent = 'Edit card';
+    editBtn.addEventListener('click', () => renderCardPanelEdit(card));
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
+    deleteBtn.className = 'delete';
+    deleteBtn.textContent = 'Delete';
+    deleteBtn.addEventListener('click', async () => {
+        const deleted = await deleteCard(card);
+        if (deleted) closeCardPanel();
+    });
+
+    actions.append(editBtn, deleteBtn);
+    cardPanelBody.appendChild(actions);
+
+    const historySection = document.createElement('div');
+    historySection.className = 'panel-section';
+    const historyLabel = document.createElement('p');
+    historyLabel.className = 'panel-section-title';
+    historyLabel.textContent = 'History';
+    historySection.appendChild(historyLabel);
+    cardPanelBody.appendChild(historySection);
+
+    const historyList = await fetchCardHistoryList(card.id);
+    if (activePanelCardId === card.id) {
+        historySection.appendChild(historyList);
+    }
+}
+
+function renderCardPanelEdit(card) {
+    cardPanelTicket.textContent = `#${card.ticket_number}`;
+    cardPanelStatus.textContent = STATUS_LABELS[card.status] || card.status;
+    cardPanelBody.textContent = '';
+
+    const form = document.createElement('form');
+    form.className = 'panel-edit-form';
+
+    const titleLabel = document.createElement('label');
+    titleLabel.textContent = 'Title';
+    const titleInput = document.createElement('input');
+    titleInput.type = 'text';
+    titleInput.value = card.title;
+    titleInput.maxLength = 200;
+    titleInput.required = true;
+    titleLabel.appendChild(titleInput);
+
+    const descLabel = document.createElement('label');
+    descLabel.textContent = 'Description';
+    const descInput = document.createElement('textarea');
+    descInput.value = card.description || '';
+    descInput.rows = 5;
+    descInput.maxLength = 2000;
+    descInput.placeholder = 'Add details about this task...';
+    descLabel.appendChild(descInput);
+
+    const row = document.createElement('div');
+    row.className = 'panel-row-2';
+
+    const statusLabel = document.createElement('label');
+    statusLabel.textContent = 'Column';
+    const statusSelect = document.createElement('select');
+    STATUSES.forEach((status) => {
+        const option = document.createElement('option');
+        option.value = status;
+        option.textContent = STATUS_LABELS[status] || status;
+        statusSelect.appendChild(option);
+    });
+    statusSelect.value = STATUSES.includes(card.status) ? card.status : 'todo';
+    statusLabel.appendChild(statusSelect);
+
+    const priorityLabel = document.createElement('label');
+    priorityLabel.textContent = 'Priority';
+    const prioritySelect = document.createElement('select');
+    PRIORITIES.forEach((level) => {
+        const option = document.createElement('option');
+        option.value = level;
+        option.textContent = level.charAt(0).toUpperCase() + level.slice(1);
+        prioritySelect.appendChild(option);
+    });
+    prioritySelect.value = PRIORITIES.includes(card.priority) ? card.priority : 'medium';
+    priorityLabel.appendChild(prioritySelect);
+
+    row.append(statusLabel, priorityLabel);
+
+    const dueLabel = document.createElement('label');
+    dueLabel.textContent = 'Due date';
+    const dueInput = document.createElement('input');
+    dueInput.type = 'date';
+    dueInput.value = parseDateParts(card.due_date) ? card.due_date : '';
+    dueLabel.appendChild(dueInput);
+
+    const tagsLabel = document.createElement('label');
+    tagsLabel.textContent = 'Tags (comma separated)';
+    const tagsInput = document.createElement('input');
+    tagsInput.type = 'text';
+    tagsInput.value = Array.isArray(card.tags) ? card.tags.join(', ') : '';
+    tagsInput.placeholder = 'e.g. design, urgent, backend';
+    tagsLabel.appendChild(tagsInput);
+
+    const actions = document.createElement('div');
+    actions.className = 'panel-actions';
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'submit';
+    saveBtn.textContent = 'Save changes';
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'secondary';
+    cancelBtn.textContent = 'Cancel';
+    cancelBtn.addEventListener('click', () => renderCardPanelView(card));
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
+    deleteBtn.className = 'delete';
+    deleteBtn.textContent = 'Delete';
+    deleteBtn.addEventListener('click', async () => {
+        const deleted = await deleteCard(card);
+        if (deleted) closeCardPanel();
+    });
+
+    actions.append(saveBtn, cancelBtn, deleteBtn);
+    form.append(titleLabel, descLabel, row, dueLabel, tagsLabel, actions);
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+
+        const title = titleInput.value.trim();
+        if (!title) return;
+
+        const updates = {
+            title,
+            description: descInput.value.trim() || null,
+            priority: prioritySelect.value,
+            due_date: dueInput.value || null,
+            tags: parseTags(tagsInput.value),
+        };
+
+        if (statusSelect.value !== card.status) {
+            updates.status = statusSelect.value;
+            updates.position = await nextPosition(statusSelect.value);
+        }
+
+        const { data: updated, error } = await db
+            .from('cards')
+            .update(updates)
+            .eq('id', card.id)
+            .select()
+            .single();
+
+        if (error) {
+            showError(error);
+            return;
+        }
+
+        await loadCards();
+        if (activePanelCardId === card.id) {
+            await renderCardPanelView(updated);
+        }
+    });
+
+    cardPanelBody.appendChild(form);
+    titleInput.focus();
+}
+
+function openCardPanel(card, startInEdit = false) {
+    if (!cardPanel) return;
+    closeAllCardMenus();
+    activePanelCardId = card.id;
+    cardPanel.hidden = false;
+    if (cardPanelBackdrop) cardPanelBackdrop.hidden = false;
+
+    if (startInEdit) {
+        renderCardPanelEdit(card);
+    } else {
+        renderCardPanelView(card);
+    }
+}
+
+closeCardPanelBtn?.addEventListener('click', closeCardPanel);
+cardPanelBackdrop?.addEventListener('click', closeCardPanel);
 
 async function loadBoards(selectId) {
     const { data, error } = await db.from('boards').select('*').order('created_at');
@@ -299,6 +553,7 @@ document.getElementById('new-board').addEventListener('click', async () => {
         showError(error);
         return;
     }
+    closeCardPanel();
     await loadBoards(data.id);
     await loadCards();
     if (trashDrawer && !trashDrawer.hidden) await loadTrash();
@@ -338,6 +593,7 @@ document.getElementById('delete-board').addEventListener('click', async () => {
         showError(error);
         return;
     }
+    closeCardPanel();
     await loadBoards();
     await loadCards();
     if (trashDrawer && !trashDrawer.hidden) await loadTrash();
@@ -350,7 +606,10 @@ function makeButton(label, ariaLabel, onClick) {
     button.type = 'button';
     button.textContent = label;
     button.setAttribute('aria-label', ariaLabel);
-    button.addEventListener('click', onClick);
+    button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        onClick(event);
+    });
     return button;
 }
 
@@ -458,6 +717,10 @@ document.addEventListener('click', (event) => {
 document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
         closeAllCardMenus();
+        if (cardPanel && !cardPanel.hidden) {
+            closeCardPanel();
+            return;
+        }
         if (isMobileViewport() && boardSidebar?.classList.contains('is-open')) {
             setSidebarOpen(false);
         }
@@ -469,6 +732,11 @@ function addCardToDom(card) {
     el.className = 'card';
     el.dataset.id = card.id;
     el.draggable = true;
+
+    el.addEventListener('click', (event) => {
+        if (event.target.closest('button, .card-menu, .edit-form, .history')) return;
+        openCardPanel(card);
+    });
 
     el.addEventListener('dragstart', (event) => {
         closeAllCardMenus();
@@ -536,7 +804,7 @@ function addCardToDom(card) {
 
     const editButton = makeButton('Edit', 'Edit card', () => {
         closeAllCardMenus();
-        startEdit(card, el);
+        openCardPanel(card, true);
     });
 
     const deleteButton = makeButton('Delete', 'Delete card', () => {
@@ -784,100 +1052,6 @@ document.querySelectorAll('.column').forEach((column) => {
     }
 });
 
-function startEdit(card, cardEl) {
-    const form = document.createElement('form');
-    form.className = 'edit-form';
-
-    const titleInput = document.createElement('input');
-    titleInput.type = 'text';
-    titleInput.value = card.title;
-    titleInput.maxLength = 200;
-    titleInput.required = true;
-    titleInput.setAttribute('aria-label', 'Title');
-
-    const descriptionInput = document.createElement('textarea');
-    descriptionInput.value = card.description || '';
-    descriptionInput.rows = 3;
-    descriptionInput.maxLength = 2000;
-    descriptionInput.placeholder = 'Description (optional)';
-    descriptionInput.setAttribute('aria-label', 'Description');
-
-    const prioritySelect = document.createElement('select');
-    prioritySelect.setAttribute('aria-label', 'Priority');
-    PRIORITIES.forEach((level) => {
-        const option = document.createElement('option');
-        option.value = level;
-        option.textContent = level.charAt(0).toUpperCase() + level.slice(1);
-        prioritySelect.appendChild(option);
-    });
-    prioritySelect.value = PRIORITIES.includes(card.priority) ? card.priority : 'medium';
-
-    const dueLabel = document.createElement('label');
-    dueLabel.textContent = 'Due date';
-    const dueInput = document.createElement('input');
-    dueInput.type = 'date';
-    dueInput.value = parseDateParts(card.due_date) ? card.due_date : '';
-    dueInput.setAttribute('aria-label', 'Due date');
-    dueLabel.appendChild(dueInput);
-
-    const tagsInput = document.createElement('input');
-    tagsInput.type = 'text';
-    tagsInput.value = Array.isArray(card.tags) ? card.tags.join(', ') : '';
-    tagsInput.placeholder = 'Tags (comma separated)';
-    tagsInput.setAttribute('aria-label', 'Tags (comma separated)');
-
-    const buttons = document.createElement('div');
-    buttons.className = 'actions';
-
-    const saveButton = document.createElement('button');
-    saveButton.type = 'submit';
-    saveButton.textContent = 'Save';
-    saveButton.classList.add('save');
-
-    const cancelButton = makeButton('Cancel', 'Cancel editing', () => loadCards());
-
-    buttons.appendChild(saveButton);
-    buttons.appendChild(cancelButton);
-
-    form.appendChild(titleInput);
-    form.appendChild(descriptionInput);
-    form.appendChild(prioritySelect);
-    form.appendChild(dueLabel);
-    form.appendChild(tagsInput);
-    form.appendChild(buttons);
-
-    form.addEventListener('submit', async (event) => {
-        event.preventDefault();
-
-        const title = titleInput.value.trim();
-        if (!title) return;
-        const description = descriptionInput.value.trim();
-        const priority = prioritySelect.value;
-        const due_date = dueInput.value || null;
-        const tags = parseTags(tagsInput.value);
-
-        const { error } = await db
-            .from('cards')
-            .update({ title, description: description || null, priority, due_date, tags })
-            .eq('id', card.id);
-
-        if (error) {
-            showError(error);
-            return;
-        }
-        loadCards();
-    });
-
-    form.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') loadCards();
-    });
-
-    cardEl.draggable = false;
-    cardEl.textContent = '';
-    cardEl.appendChild(form);
-    titleInput.focus();
-}
-
 async function moveCard(id, status) {
     const position = await nextPosition(status);
     const { error } = await db.from('cards').update({ status, position }).eq('id', id);
@@ -890,7 +1064,7 @@ async function moveCard(id, status) {
 }
 
 async function deleteCard(card) {
-    if (!confirm(`Move "${card.title}" to Trash?`)) return;
+    if (!confirm(`Move "${card.title}" to Trash?`)) return false;
 
     const position = await nextPosition('deleted');
     const { error } = await db
@@ -900,10 +1074,11 @@ async function deleteCard(card) {
 
     if (error) {
         showError(error);
-        return;
+        return false;
     }
     await loadCards();
     if (trashDrawer && !trashDrawer.hidden) await loadTrash();
+    return true;
 }
 
 // ---------- Drag and drop ----------
