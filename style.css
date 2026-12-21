@@ -194,9 +194,57 @@ header {
   border-radius: 10px;
 }
 
-.column h2 {
+.column-header {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
   margin: 0 0 0.75rem;
+}
+
+.column h2 {
+  margin: 0;
   font-size: 1rem;
+  margin-right: auto;
+}
+
+.count {
+  min-width: 1.5rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.column-add {
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.2;
+}
+
+.column-add:hover {
+  border-color: var(--accent);
+}
+
+.inline-add-form {
+  display: grid;
+  gap: 0.45rem;
+  margin-bottom: 0.6rem;
+  padding: 0.55rem;
+  background: var(--card);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+}
+
+.inline-add-form .actions {
+  justify-content: flex-end;
 }
 
 .column.over {

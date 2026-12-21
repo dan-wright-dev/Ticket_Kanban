@@ -34,23 +34,44 @@
 
         <main class="board">
             <div class="column" data-status="backlog">
-                <h2>Backlog</h2>
+                <div class="column-header">
+                    <h2>Backlog</h2>
+                    <span class="count" aria-label="0 cards">0</span>
+                    <button type="button" class="column-add" aria-label="Add card to Backlog"
+                        title="Add card">+</button>
+                </div>
                 <div class="cards"></div>
             </div>
             <div class="column" data-status="todo">
-                <h2>To do</h2>
+                <div class="column-header">
+                    <h2>To do</h2>
+                    <span class="count" aria-label="0 cards">0</span>
+                    <button type="button" class="column-add" aria-label="Add card to To do" title="Add card">+</button>
+                </div>
                 <div class="cards"></div>
             </div>
             <div class="column" data-status="doing">
-                <h2>Doing</h2>
+                <div class="column-header">
+                    <h2>Doing</h2>
+                    <span class="count" aria-label="0 cards">0</span>
+                    <button type="button" class="column-add" aria-label="Add card to Doing" title="Add card">+</button>
+                </div>
                 <div class="cards"></div>
             </div>
             <div class="column" data-status="review">
-                <h2>Review</h2>
+                <div class="column-header">
+                    <h2>Review</h2>
+                    <span class="count" aria-label="0 cards">0</span>
+                    <button type="button" class="column-add" aria-label="Add card to Review" title="Add card">+</button>
+                </div>
                 <div class="cards"></div>
             </div>
             <div class="column" data-status="done">
-                <h2>Done</h2>
+                <div class="column-header">
+                    <h2>Done</h2>
+                    <span class="count" aria-label="0 cards">0</span>
+                    <button type="button" class="column-add" aria-label="Add card to Done" title="Add card">+</button>
+                </div>
                 <div class="cards"></div>
             </div>
         </main>

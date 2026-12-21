@@ -19,6 +19,16 @@ const STATUS_LABELS = {
     done: 'Done',
 };
 
+function updateColumnCounts() {
+    document.querySelectorAll('.column').forEach((column) => {
+        const count = column.querySelectorAll('.cards .card').length;
+        const badge = column.querySelector('.count');
+        if (!badge) return;
+        badge.textContent = String(count);
+        badge.setAttribute('aria-label', `${count} ${count === 1 ? 'card' : 'cards'}`);
+    });
+}
+
 async function toggleHistory(card, cardEl) {
     const existing = cardEl.querySelector('.history');
     if (existing) {
@@ -184,10 +194,12 @@ function addCardToDom(card) {
     el.addEventListener('dragend', () => {
         el.classList.remove('dragging');
     });
+
     const ticket = document.createElement('p');
     ticket.className = 'ticket';
     ticket.textContent = `#${card.ticket_number}`;
     el.appendChild(ticket);
+
     const title = document.createElement('p');
     title.textContent = card.title;
     el.appendChild(title);
@@ -244,6 +256,7 @@ async function loadCards() {
     });
 
     data.forEach(addCardToDom);
+    updateColumnCounts();
 }
 
 // ---------- Adding, editing, moving, deleting ----------
@@ -278,6 +291,71 @@ document.getElementById('add-form').addEventListener('submit', async (event) => 
 
     input.value = '';
     loadCards();
+});
+
+function openInlineAdd(column, status) {
+    const container = column.querySelector('.cards');
+    const existing = container.querySelector('.inline-add-form input');
+    if (existing) {
+        existing.focus();
+        return;
+    }
+
+    const label = STATUS_LABELS[status] || status;
+    const form = document.createElement('form');
+    form.className = 'inline-add-form';
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.placeholder = `Add to ${label}...`;
+    input.maxLength = 200;
+    input.required = true;
+    input.setAttribute('aria-label', `New card in ${label}`);
+
+    const actions = document.createElement('div');
+    actions.className = 'actions';
+
+    const submitBtn = document.createElement('button');
+    submitBtn.type = 'submit';
+    submitBtn.textContent = 'Add';
+
+    const cancelBtn = makeButton('Cancel', 'Cancel adding card', () => form.remove());
+
+    actions.appendChild(submitBtn);
+    actions.appendChild(cancelBtn);
+    form.appendChild(input);
+    form.appendChild(actions);
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const title = input.value.trim();
+        if (!title) return;
+
+        const position = await nextPosition(status);
+        const { error } = await db
+            .from('cards')
+            .insert({ title, status, position, board_id: currentBoardId });
+
+        if (error) {
+            showError(error);
+            return;
+        }
+        await loadCards();
+    });
+
+    form.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') form.remove();
+    });
+
+    container.prepend(form);
+    input.focus();
+}
+
+document.querySelectorAll('.column').forEach((column) => {
+    const addBtn = column.querySelector('.column-add');
+    if (addBtn) {
+        addBtn.addEventListener('click', () => openInlineAdd(column, column.dataset.status));
+    }
 });
 
 function startEdit(card, cardEl) {
