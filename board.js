@@ -1,4 +1,4 @@
-const STATUSES = ['todo', 'doing', 'done'];
+const STATUSES = ['backlog', 'todo', 'doing', 'review', 'done'];
 
 const boardView = document.getElementById('board-view');
 const boardSelect = document.getElementById('board-select');
@@ -11,7 +11,13 @@ function showError(error) {
 }
 
 // ---------- Boards ----------
-const STATUS_LABELS = { todo: 'To do', doing: 'Doing', done: 'Done' };
+const STATUS_LABELS = {
+    backlog: 'Backlog',
+    todo: 'To do',
+    doing: 'Doing',
+    review: 'Review',
+    done: 'Done',
+};
 
 async function toggleHistory(card, cardEl) {
     const existing = cardEl.querySelector('.history');
@@ -201,7 +207,7 @@ function addCardToDom(card) {
     if (position > 0) {
         actions.appendChild(makeButton('◀', 'Move back', () => moveCard(card.id, STATUSES[position - 1])));
     }
-    if (position < STATUSES.length - 1) {
+    if (position !== -1 && position < STATUSES.length - 1) {
         actions.appendChild(makeButton('▶', 'Move forward', () => moveCard(card.id, STATUSES[position + 1])));
     }
     actions.appendChild(makeButton('History', 'Show history', () => toggleHistory(card, el)));
@@ -214,7 +220,9 @@ function addCardToDom(card) {
     el.appendChild(actions);
 
     const column = document.querySelector(`.column[data-status="${card.status}"] .cards`);
-    column.appendChild(el);
+    if (column) {
+        column.appendChild(el);
+    }
 }
 
 async function loadCards() {
