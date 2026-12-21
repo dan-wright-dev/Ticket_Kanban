@@ -62,6 +62,7 @@ let sprintDialogMode = "create";
 let loadedCards = [];
 let searchQuery = "";
 let activePanelCardId = null;
+let draggingCardId = null;
 
 function showError(error) {
   boardError.textContent = error ? error.message : "";
@@ -187,6 +188,10 @@ function getCurrentBoard() {
   return boardsCache.find((board) => board.id === currentBoardId) || null;
 }
 
+function getCardById(id) {
+  return loadedCards.find((card) => String(card.id) === String(id)) || null;
+}
+
 // ---------- Sprints: helpers ----------
 
 function isSprintId(value) {
@@ -209,6 +214,10 @@ function loadSavedSprintFilter() {
 function saveSprintFilter() {
   if (currentBoardId)
     localStorage.setItem(sprintFilterKey(), currentSprintFilter);
+}
+
+function isBacklogView() {
+  return currentSprintFilter === SPRINT_FILTER_NONE;
 }
 
 function cardInCurrentSprint(card) {
@@ -234,6 +243,7 @@ function sprintBounds(sprint) {
     : null;
   return { today, start, end };
 }
+
 function dayAfterLatestSprintEnd() {
   const ends = sprintsCache
     .map((sprint) => sprint.end_date)
@@ -248,11 +258,43 @@ function dayAfterLatestSprintEnd() {
   );
   return next.toISOString().slice(0, 10);
 }
+
 function sprintStatus(sprint) {
   const { today, start, end } = sprintBounds(sprint);
   if (start !== null && today < start) return "upcoming";
   if (end !== null && today > end) return "ended";
   return "active";
+}
+
+function isSprintEnded(sprint) {
+  return Boolean(sprint) && sprintStatus(sprint) === "ended";
+}
+
+// Returns a message if a card can't be added to this sprint/status, else null.
+function addBlockReason(sprintId, status) {
+  if (sprintId) {
+    if (isSprintEnded(getSprint(sprintId))) {
+      return "That sprint has ended, so cards can't be added to it.";
+    }
+    return null;
+  }
+  if (status !== "backlog") {
+    return "Cards outside a sprint can only be in Backlog. Assign a sprint to use other columns.";
+  }
+  return null;
+}
+
+function canMoveCard(card) {
+  return Boolean(card.sprint_id && getSprint(card.sprint_id));
+}
+
+// Returns a message if a card can't move to targetStatus, else null.
+function moveBlockReason(card, targetStatus) {
+  if (!targetStatus || targetStatus === card.status) return null;
+  if (!canMoveCard(card)) {
+    return "Cards outside a sprint can't be moved. Assign a sprint first.";
+  }
+  return null;
 }
 
 function sprintTimingText(sprint) {
@@ -300,11 +342,21 @@ function makeOption(value, label) {
   return option;
 }
 
+function makeSprintOption(sprint) {
+  const ended = isSprintEnded(sprint);
+  const option = makeOption(
+    sprint.id,
+    ended ? `${sprint.name} (ended)` : sprint.name,
+  );
+  option.disabled = ended;
+  return option;
+}
+
 function renderSprintControls() {
   sprintFilterSelect.textContent = "";
   sprintFilterSelect.append(
     makeOption(SPRINT_FILTER_ALL, "All cards"),
-    makeOption(SPRINT_FILTER_NONE, "No sprint"),
+    makeOption(SPRINT_FILTER_NONE, "Backlog"),
   );
   sprintsCache.forEach((sprint) => {
     const label = `${sprint.name} (${SPRINT_STATUS_LABELS[sprintStatus(sprint)]})`;
@@ -315,11 +367,11 @@ function renderSprintControls() {
   addSprintSelect.textContent = "";
   addSprintSelect.appendChild(makeOption("", "No sprint"));
   sprintsCache.forEach((sprint) => {
-    addSprintSelect.appendChild(makeOption(sprint.id, sprint.name));
+    addSprintSelect.appendChild(makeSprintOption(sprint));
   });
-  addSprintSelect.value = isSprintId(currentSprintFilter)
-    ? currentSprintFilter
-    : "";
+  const selectedSprint = getSprint(currentSprintFilter);
+  addSprintSelect.value =
+    selectedSprint && !isSprintEnded(selectedSprint) ? selectedSprint.id : "";
 
   const hasSelected =
     isSprintId(currentSprintFilter) && Boolean(getSprint(currentSprintFilter));
@@ -329,6 +381,13 @@ function renderSprintControls() {
 
 function renderSprintDetails(scopedCards) {
   if (!sprintDetailsEl) return;
+
+  if (isBacklogView()) {
+    const count = scopedCards.length;
+    sprintDetailsEl.textContent = `Backlog · ${count} ${count === 1 ? "card" : "cards"} not in a sprint`;
+    sprintDetailsEl.hidden = false;
+    return;
+  }
 
   const sprint = isSprintId(currentSprintFilter)
     ? getSprint(currentSprintFilter)
@@ -596,6 +655,20 @@ function updateColumnCounts() {
   });
 }
 
+// In the backlog view (No sprint selected), only the Backlog column is shown.
+function applyBoardLayout() {
+  const backlogView = isBacklogView();
+
+  document.querySelectorAll(".column").forEach((column) => {
+    column.hidden = backlogView && column.dataset.status !== "backlog";
+  });
+
+  const board = document.querySelector(".board");
+  if (board) {
+    board.style.gridTemplateColumns = backlogView ? "minmax(17rem, 48rem)" : "";
+  }
+}
+
 function applySearchFilter() {
   const query = searchQuery.trim().toLowerCase();
   searchQuery = query;
@@ -619,6 +692,7 @@ function applySearchFilter() {
     }
   });
 
+  applyBoardLayout();
   updateColumnCounts();
   updateBoardHeading(loadedCards);
 }
@@ -834,6 +908,7 @@ function renderCardPanelEdit(card) {
     statusSelect.appendChild(option);
   });
   statusSelect.value = STATUSES.includes(card.status) ? card.status : "todo";
+  statusSelect.disabled = !canMoveCard(card);
   statusLabel.appendChild(statusSelect);
 
   const typeLabel = document.createElement("label");
@@ -880,7 +955,7 @@ function renderCardPanelEdit(card) {
   const sprintSelect = document.createElement("select");
   sprintSelect.appendChild(makeOption("", "No sprint"));
   sprintsCache.forEach((sprint) => {
-    sprintSelect.appendChild(makeOption(sprint.id, sprint.name));
+    sprintSelect.appendChild(makeSprintOption(sprint));
   });
   sprintSelect.value = getSprint(card.sprint_id) ? card.sprint_id : "";
   sprintLabel.appendChild(sprintSelect);
@@ -932,19 +1007,36 @@ function renderCardPanelEdit(card) {
     const title = titleInput.value.trim();
     if (!title) return;
 
+    const targetStatus = statusSelect.value;
+    const newSprintId = sprintSelect.value || null;
+
+    if (newSprintId !== (card.sprint_id || null)) {
+      const sprintReason = addBlockReason(newSprintId, targetStatus);
+      if (sprintReason) {
+        showError({ message: sprintReason });
+        return;
+      }
+    }
+
+    const moveReason = moveBlockReason(card, targetStatus);
+    if (moveReason) {
+      showError({ message: moveReason });
+      return;
+    }
+
     const updates = {
       title,
       description: descInput.value.trim() || null,
       type: typeSelect.value,
       priority: prioritySelect.value,
       due_date: dueInput.value || null,
-      sprint_id: sprintSelect.value || null,
+      sprint_id: newSprintId,
       tags: parseTags(tagsInput.value),
     };
 
-    if (statusSelect.value !== card.status) {
-      updates.status = statusSelect.value;
-      updates.position = await nextPosition(statusSelect.value);
+    if (targetStatus !== card.status) {
+      updates.status = targetStatus;
+      updates.position = await nextPosition(targetStatus);
     }
 
     const { data: updated, error } = await db
@@ -1255,11 +1347,13 @@ function addCardToDom(card) {
 
   el.addEventListener("dragstart", (event) => {
     closeAllCardMenus();
+    draggingCardId = card.id;
     event.dataTransfer.setData("text/plain", card.id);
     el.classList.add("dragging");
   });
 
   el.addEventListener("dragend", () => {
+    draggingCardId = null;
     el.classList.remove("dragging");
   });
 
@@ -1302,19 +1396,21 @@ function addCardToDom(card) {
 
   const position = STATUSES.indexOf(card.status);
 
-  if (position > 0) {
-    actions.appendChild(
-      makeButton("◀", "Move back", () =>
-        moveCard(card.id, STATUSES[position - 1]),
-      ),
-    );
-  }
-  if (position !== -1 && position < STATUSES.length - 1) {
-    actions.appendChild(
-      makeButton("▶", "Move forward", () =>
-        moveCard(card.id, STATUSES[position + 1]),
-      ),
-    );
+  if (canMoveCard(card)) {
+    if (position > 0) {
+      actions.appendChild(
+        makeButton("◀", "Move back", () =>
+          moveCard(card.id, STATUSES[position - 1]),
+        ),
+      );
+    }
+    if (position !== -1 && position < STATUSES.length - 1) {
+      actions.appendChild(
+        makeButton("▶", "Move forward", () =>
+          moveCard(card.id, STATUSES[position + 1]),
+        ),
+      );
+    }
   }
   actions.appendChild(
     makeButton("History", "Show history", () => toggleHistory(card, el)),
@@ -1526,10 +1622,19 @@ document
 
     const type = normalizeType(typeSelect?.value);
     const sprintId = addSprintSelect.value || null;
-    const position = await nextPosition("todo");
+    const status = sprintId ? "todo" : "backlog";
+
+    const reason = addBlockReason(sprintId, status);
+    if (reason) {
+      showError({ message: reason });
+      return;
+    }
+
+    const position = await nextPosition(status);
     const { error } = await db.from("cards").insert({
       title,
       type,
+      status,
       position,
       board_id: currentBoardId,
       sprint_id: sprintId,
@@ -1549,6 +1654,12 @@ function openInlineAdd(column, status) {
   const existing = container.querySelector(".inline-add-form input");
   if (existing) {
     existing.focus();
+    return;
+  }
+
+  const reason = addBlockReason(defaultSprintIdForNewCard(), status);
+  if (reason) {
+    showError({ message: reason });
     return;
   }
 
@@ -1592,6 +1703,13 @@ function openInlineAdd(column, status) {
     const title = input.value.trim();
     if (!title) return;
 
+    const sprintId = defaultSprintIdForNewCard();
+    const submitReason = addBlockReason(sprintId, status);
+    if (submitReason) {
+      showError({ message: submitReason });
+      return;
+    }
+
     const type = normalizeType(typeSelect.value);
     const position = await nextPosition(status);
     const { error } = await db.from("cards").insert({
@@ -1600,7 +1718,7 @@ function openInlineAdd(column, status) {
       status,
       position,
       board_id: currentBoardId,
-      sprint_id: defaultSprintIdForNewCard(),
+      sprint_id: sprintId,
     });
 
     if (error) {
@@ -1628,6 +1746,13 @@ document.querySelectorAll(".column").forEach((column) => {
 });
 
 async function moveCard(id, status) {
+  const card = getCardById(id);
+  const reason = card ? moveBlockReason(card, status) : null;
+  if (reason) {
+    showError({ message: reason });
+    return;
+  }
+
   const position = await nextPosition(status);
   const { error } = await db
     .from("cards")
@@ -1676,6 +1801,12 @@ function getCardAfter(container, y) {
   );
 }
 
+function canDropOnColumn(column) {
+  const card = getCardById(draggingCardId);
+  if (!card) return false;
+  return !moveBlockReason(card, column.dataset.status);
+}
+
 async function placeCard(id, status, orderedIds) {
   const updates = orderedIds.map((cardId, index) => {
     const changes = { position: index };
@@ -1694,6 +1825,7 @@ document.querySelectorAll(".column").forEach((column) => {
   const container = column.querySelector(".cards");
 
   column.addEventListener("dragover", (event) => {
+    if (!canDropOnColumn(column)) return;
     event.preventDefault();
     column.classList.add("over");
     const after = getCardAfter(container, event.clientY);
@@ -1713,6 +1845,14 @@ document.querySelectorAll(".column").forEach((column) => {
 
     const id = event.dataTransfer.getData("text/plain");
     if (!id) return;
+
+    const card = getCardById(id);
+    const reason = card ? moveBlockReason(card, column.dataset.status) : null;
+    if (reason) {
+      dropLine.remove();
+      showError({ message: reason });
+      return;
+    }
 
     const after = getCardAfter(container, event.clientY);
     const ids = [
