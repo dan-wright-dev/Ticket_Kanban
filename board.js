@@ -69,6 +69,43 @@ function syncSidebarForViewport() {
     }
 }
 
+function syncStickyOffsets() {
+    const header = document.querySelector('header');
+    const headerHeight = header ? Math.round(header.getBoundingClientRect().height) : 70;
+    document.documentElement.style.setProperty('--header-height', `${headerHeight}px`);
+
+    if (header && window.innerWidth > 760) {
+        header.style.position = 'sticky';
+        header.style.top = '0';
+    } else if (header) {
+        header.style.position = 'static';
+        header.style.top = '';
+    }
+
+    const stickyTop = document.querySelector('.board-top-sticky');
+    if (stickyTop) {
+        if (window.innerWidth > 760) {
+            stickyTop.style.position = 'sticky';
+            stickyTop.style.top = `${headerHeight}px`;
+        } else {
+            stickyTop.style.position = 'static';
+            stickyTop.style.top = '';
+        }
+    }
+
+    if (boardSidebar) {
+        if (window.innerWidth > 820) {
+            boardSidebar.style.position = 'sticky';
+            boardSidebar.style.top = `${headerHeight}px`;
+            boardSidebar.style.height = `calc(100vh - ${headerHeight}px)`;
+        } else {
+            boardSidebar.style.position = '';
+            boardSidebar.style.top = '';
+            boardSidebar.style.height = '';
+        }
+    }
+}
+
 boardsToggle?.addEventListener('click', () => {
     const isOpen = isMobileViewport()
         ? boardSidebar.classList.contains('is-open')
@@ -78,7 +115,10 @@ boardsToggle?.addEventListener('click', () => {
 
 closeSidebarBtn?.addEventListener('click', () => setSidebarOpen(false));
 sidebarBackdrop?.addEventListener('click', () => setSidebarOpen(false));
-window.addEventListener('resize', syncSidebarForViewport);
+window.addEventListener('resize', () => {
+    syncSidebarForViewport();
+    syncStickyOffsets();
+});
 
 // ---------- Boards ----------
 const STATUS_LABELS = {
@@ -155,6 +195,8 @@ function updateBoardHeading(cards = loadedCards) {
     } else {
         boardSummaryEl.textContent = `${totalActive} ${activeWord} and ${totalCompleted} completed`;
     }
+
+    syncStickyOffsets();
 }
 
 function updateColumnCounts() {
@@ -1161,6 +1203,7 @@ async function start() {
     syncSidebarForViewport();
     await loadBoards();
     await loadCards();
+    syncStickyOffsets();
 }
 
 start();

@@ -120,6 +120,9 @@ select:focus {
 /* ---------- Header ---------- */
 
 header {
+  position: sticky;
+  top: 0;
+  z-index: 16;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -171,6 +174,10 @@ header {
 }
 
 .board-sidebar {
+  position: sticky;
+  top: 4.35rem;
+  align-self: flex-start;
+  height: calc(100vh - 4.35rem);
   width: 15.5rem;
   flex: 0 0 15.5rem;
   padding: 1rem;
@@ -281,7 +288,21 @@ header {
 .workspace-main {
   flex: 1;
   min-width: 0;
+}
+
+/* ---------- Frozen top section ---------- */
+
+.board-top-sticky {
+  position: sticky;
+  top: 4.35rem;
+  z-index: 12;
   padding-top: 1rem;
+  background: var(--paper);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+:root[data-theme="dark"] .board-top-sticky {
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }
 
 /* ---------- Add form ---------- */
@@ -949,6 +970,22 @@ header {
 
   .board-sidebar.is-collapsed {
     display: flex;
+  }
+}
+
+@media (max-width: 760px) {
+  header {
+    position: static;
+  }
+
+  .board-top-sticky {
+    position: static;
+    box-shadow: none;
+  }
+
+  .board-sidebar {
+    top: 0;
+    height: 100vh;
   }
 }
 
