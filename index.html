@@ -51,6 +51,7 @@
                             <option value="spike">Spike</option>
                             <option value="docs">Docs</option>
                         </select>
+                        <select id="add-sprint" aria-label="Sprint for new card"></select>
                         <button type="submit">Add card</button>
                     </form>
 
@@ -59,10 +60,23 @@
                     <section class="board-heading" aria-live="polite">
                         <h2 id="board-title"></h2>
                         <p id="board-summary" class="board-summary"></p>
+                        <p id="sprint-details" class="sprint-details" hidden></p>
 
                         <div class="search-box">
                             <input id="card-search" type="search" placeholder="Search title, description, tags, type..." aria-label="Search cards">
                             <button id="clear-search" type="button" hidden aria-label="Clear search">✕</button>
+                        </div>
+
+                        <div class="sprint-bar">
+                            <label class="sprint-filter-label">
+                                Sprint
+                                <select id="sprint-filter" aria-label="Filter cards by sprint"></select>
+                            </label>
+                            <div class="sprint-actions">
+                                <button id="create-sprint" type="button">New sprint</button>
+                                <button id="edit-sprint" type="button">Edit</button>
+                                <button id="delete-sprint" type="button" class="danger">Delete</button>
+                            </div>
                         </div>
                     </section>
                 </div>
@@ -132,6 +146,31 @@
 
             <div id="card-panel-body" class="card-panel-body"></div>
         </aside>
+
+        <dialog id="sprint-dialog" class="sprint-dialog" aria-labelledby="sprint-dialog-title">
+            <form id="sprint-form" class="sprint-form">
+                <h2 id="sprint-dialog-title">New sprint</h2>
+                <label>
+                    Name
+                    <input id="sprint-name" type="text" maxlength="100" required placeholder="e.g. Sprint 4">
+                </label>
+                <div class="sprint-date-row">
+                    <label>
+                        Start date
+                        <input id="sprint-start" type="date">
+                    </label>
+                    <label>
+                        End date
+                        <input id="sprint-end" type="date">
+                    </label>
+                </div>
+                <p id="sprint-dialog-error" class="sprint-dialog-error"></p>
+                <div class="sprint-dialog-actions">
+                    <button id="sprint-cancel" type="button" class="secondary">Cancel</button>
+                    <button type="submit">Save sprint</button>
+                </div>
+            </form>
+        </dialog>
     </section>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
