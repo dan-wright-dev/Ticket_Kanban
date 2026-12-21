@@ -134,7 +134,8 @@ header {
 #signout,
 #theme-toggle,
 #trash-toggle,
-#close-trash {
+#close-trash,
+#clear-search {
   background: transparent;
   color: var(--ink);
   border: 1px solid var(--line);
@@ -188,7 +189,7 @@ header {
   color: var(--danger);
 }
 
-/* ---------- Board heading ---------- */
+/* ---------- Board heading & search ---------- */
 
 .board-heading {
   margin: 0.5rem 1.25rem 0;
@@ -208,6 +209,22 @@ header {
   margin: 0.3rem 0 0;
   color: var(--muted);
   font-size: 0.95rem;
+}
+
+.search-box {
+  display: flex;
+  gap: 0.35rem;
+  max-width: 24rem;
+  margin-top: 0.75rem;
+}
+
+#card-search {
+  flex: 1;
+  min-width: 0;
+}
+
+#clear-search {
+  padding: 0.5rem 0.65rem;
 }
 
 /* ---------- Board and columns ---------- */

@@ -8,11 +8,16 @@ const boardError = document.getElementById('board-error');
 const boardTitleEl = document.getElementById('board-title');
 const boardSummaryEl = document.getElementById('board-summary');
 
+const searchInput = document.getElementById('card-search');
+const clearSearchBtn = document.getElementById('clear-search');
+
 const trashToggle = document.getElementById('trash-toggle');
 const trashDrawer = document.getElementById('trash-drawer');
 const trashList = document.getElementById('trash-list');
 
 let currentBoardId = null;
+let loadedCards = [];
+let searchQuery = '';
 
 function showError(error) {
     boardError.textContent = error ? error.message : '';
@@ -28,31 +33,82 @@ const STATUS_LABELS = {
     deleted: 'Deleted',
 };
 
-function updateBoardHeading(cards = []) {
+function cardMatchesQuery(card, query) {
+    if (!query) return true;
+    const title = (card.title || '').toLowerCase();
+    const description = (card.description || '').toLowerCase();
+    const tags = Array.isArray(card.tags) ? card.tags.join(' ').toLowerCase() : '';
+    return title.includes(query) || description.includes(query) || tags.includes(query);
+}
+
+function updateBoardHeading(cards = loadedCards) {
     const selectedOption = boardSelect.options[boardSelect.selectedIndex];
     const boardName = selectedOption ? selectedOption.textContent : 'Board';
     if (boardTitleEl) {
         boardTitleEl.textContent = boardName;
     }
 
-    const completed = cards.filter((card) => card.status === 'done').length;
-    const active = cards.filter((card) => card.status !== 'done' && card.status !== 'deleted').length;
-    const activeWord = active === 1 ? 'active task' : 'active tasks';
+    const totalCompleted = cards.filter((card) => card.status === 'done').length;
+    const totalActive = cards.filter((card) => card.status !== 'done' && card.status !== 'deleted').length;
+    const activeWord = totalActive === 1 ? 'active task' : 'active tasks';
 
-    if (boardSummaryEl) {
-        boardSummaryEl.textContent = `${active} ${activeWord} and ${completed} completed`;
+    if (!boardSummaryEl) return;
+
+    if (searchQuery) {
+        const matched = cards.filter((card) => cardMatchesQuery(card, searchQuery)).length;
+        const matchWord = matched === 1 ? 'match' : 'matches';
+        boardSummaryEl.textContent = `${matched} ${matchWord} · ${totalActive} ${activeWord} and ${totalCompleted} completed`;
+    } else {
+        boardSummaryEl.textContent = `${totalActive} ${activeWord} and ${totalCompleted} completed`;
     }
 }
 
 function updateColumnCounts() {
     document.querySelectorAll('.column').forEach((column) => {
-        const count = column.querySelectorAll('.cards .card').length;
+        const count = column.querySelectorAll('.cards .card:not([hidden])').length;
         const badge = column.querySelector('.count');
         if (!badge) return;
         badge.textContent = String(count);
         badge.setAttribute('aria-label', `${count} ${count === 1 ? 'card' : 'cards'}`);
     });
 }
+
+function applySearchFilter() {
+    const query = searchQuery.trim().toLowerCase();
+    searchQuery = query;
+
+    if (clearSearchBtn) {
+        clearSearchBtn.hidden = !query;
+    }
+
+    const cardById = new Map(loadedCards.map((card) => [String(card.id), card]));
+
+    document.querySelectorAll('.column .cards .card').forEach((el) => {
+        const card = cardById.get(el.dataset.id);
+        const matches = card ? cardMatchesQuery(card, query) : true;
+        el.hidden = !matches;
+        if (!matches) {
+            el.draggable = false;
+        } else if (!el.querySelector('.edit-form')) {
+            el.draggable = true;
+        }
+    });
+
+    updateColumnCounts();
+    updateBoardHeading(loadedCards);
+}
+
+searchInput?.addEventListener('input', () => {
+    searchQuery = searchInput.value.trim().toLowerCase();
+    applySearchFilter();
+});
+
+clearSearchBtn?.addEventListener('click', () => {
+    if (searchInput) searchInput.value = '';
+    searchQuery = '';
+    applySearchFilter();
+    searchInput?.focus();
+});
 
 async function refreshTrashCount() {
     if (!currentBoardId || !trashToggle) return;
@@ -446,13 +502,14 @@ async function loadCards() {
     }
 
     showError(null);
+    loadedCards = data;
+
     document.querySelectorAll('.cards').forEach((column) => {
         column.textContent = '';
     });
 
     data.forEach(addCardToDom);
-    updateColumnCounts();
-    updateBoardHeading(data);
+    applySearchFilter();
     await refreshTrashCount();
 }
 
@@ -777,7 +834,7 @@ const dropLine = document.createElement('div');
 dropLine.className = 'drop-line';
 
 function getCardAfter(container, y) {
-    const cards = [...container.querySelectorAll('.card:not(.dragging)')];
+    const cards = [...container.querySelectorAll('.card:not(.dragging):not([hidden])')];
     return cards.find((card) => {
         const box = card.getBoundingClientRect();
         return y < box.top + box.height / 2;
@@ -823,7 +880,7 @@ document.querySelectorAll('.column').forEach((column) => {
         if (!id) return;
 
         const after = getCardAfter(container, event.clientY);
-        const ids = [...container.querySelectorAll('.card:not(.dragging)')].map((card) => card.dataset.id);
+        const ids = [...container.querySelectorAll('.card:not(.dragging):not([hidden])')].map((card) => card.dataset.id);
         const index = after ? ids.indexOf(after.dataset.id) : ids.length;
         ids.splice(index, 0, id);
 
