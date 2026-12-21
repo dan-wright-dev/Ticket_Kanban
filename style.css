@@ -340,6 +340,57 @@ header {
   color: #fbbf24;
 }
 
+.due-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0 0 0.55rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted);
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.due-date.overdue {
+  color: var(--danger);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0 0 0.55rem;
+}
+
+.tag-chip {
+  padding: 0.08rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.4;
+  border: 1px solid transparent;
+}
+
+.tag-color-0 { background: color-mix(in srgb, #4f46e5 14%, transparent); color: #3730a3; border-color: color-mix(in srgb, #4f46e5 32%, transparent); }
+.tag-color-1 { background: color-mix(in srgb, #0284c7 14%, transparent); color: #0369a1; border-color: color-mix(in srgb, #0284c7 32%, transparent); }
+.tag-color-2 { background: color-mix(in srgb, #0d9488 14%, transparent); color: #0f766e; border-color: color-mix(in srgb, #0d9488 32%, transparent); }
+.tag-color-3 { background: color-mix(in srgb, #db2777 14%, transparent); color: #9d174d; border-color: color-mix(in srgb, #db2777 32%, transparent); }
+.tag-color-4 { background: color-mix(in srgb, #7c3aed 14%, transparent); color: #5b21b6; border-color: color-mix(in srgb, #7c3aed 32%, transparent); }
+.tag-color-5 { background: color-mix(in srgb, #16a34a 14%, transparent); color: #15803d; border-color: color-mix(in srgb, #16a34a 32%, transparent); }
+
+:root[data-theme="dark"] .tag-color-0 { color: #a5b4fc; }
+:root[data-theme="dark"] .tag-color-1 { color: #7dd3fc; }
+:root[data-theme="dark"] .tag-color-2 { color: #5eead4; }
+:root[data-theme="dark"] .tag-color-3 { color: #f9a8d4; }
+:root[data-theme="dark"] .tag-color-4 { color: #c4b5fd; }
+:root[data-theme="dark"] .tag-color-5 { color: #86efac; }
+
 .column[data-status="done"] .card {
   position: relative;
   padding-right: 2.1rem;
@@ -482,8 +533,16 @@ header {
   gap: 0.5rem;
 }
 
+.edit-form label {
+  display: grid;
+  gap: 0.2rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
 .edit-form textarea,
-.edit-form select {
+.edit-form select,
+.edit-form input {
   font: inherit;
   padding: 0.55rem 0.65rem;
   border: 1px solid var(--line);

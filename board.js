@@ -1,5 +1,6 @@
 const STATUSES = ['backlog', 'todo', 'doing', 'review', 'done'];
 const PRIORITIES = ['low', 'medium', 'high'];
+const TAG_COLOR_COUNT = 6;
 
 const boardView = document.getElementById('board-view');
 const boardSelect = document.getElementById('board-select');
@@ -210,6 +211,83 @@ function makePriorityBadge(priority) {
     return badge;
 }
 
+function parseDateParts(isoDate) {
+    if (!isoDate || typeof isoDate !== 'string') return null;
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
+    if (!match) return null;
+    return {
+        year: Number(match[1]),
+        month: Number(match[2]),
+        day: Number(match[3]),
+    };
+}
+
+function isDueOverdue(dueDate, status) {
+    if (status === 'done' || status === 'deleted') return false;
+    const parts = parseDateParts(dueDate);
+    if (!parts) return false;
+
+    const now = new Date();
+    const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const dueUtc = Date.UTC(parts.year, parts.month - 1, parts.day);
+    return dueUtc < todayUtc;
+}
+
+function makeDueDateBadge(dueDate, status) {
+    const parts = parseDateParts(dueDate);
+    if (!parts) return null;
+
+    const overdue = isDueOverdue(dueDate, status);
+    const formatted = new Date(Date.UTC(parts.year, parts.month - 1, parts.day)).toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+    });
+
+    const el = document.createElement('time');
+    el.className = overdue ? 'due-date overdue' : 'due-date';
+    el.dateTime = dueDate;
+    el.textContent = overdue ? `Overdue · ${formatted}` : `Due ${formatted}`;
+    return el;
+}
+
+function parseTags(raw) {
+    const parts = Array.isArray(raw) ? raw : String(raw || '').split(',');
+    const seen = new Set();
+    const tags = [];
+    for (const part of parts) {
+        const clean = String(part).trim().toLowerCase().slice(0, 24);
+        if (!clean || seen.has(clean)) continue;
+        seen.add(clean);
+        tags.push(clean);
+    }
+    return tags;
+}
+
+function tagColorIndex(tag) {
+    let hash = 0;
+    for (let i = 0; i < tag.length; i += 1) {
+        hash = (hash * 31 + tag.charCodeAt(i)) >>> 0;
+    }
+    return hash % TAG_COLOR_COUNT;
+}
+
+function makeTagsList(rawTags) {
+    const tags = parseTags(rawTags);
+    if (!tags.length) return null;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'tags';
+    tags.forEach((tag) => {
+        const chip = document.createElement('span');
+        chip.className = `tag-chip tag-color-${tagColorIndex(tag)}`;
+        chip.textContent = tag;
+        wrap.appendChild(chip);
+    });
+    return wrap;
+}
+
 function closeAllCardMenus() {
     document.querySelectorAll('.card-menu-dropdown').forEach((dropdown) => {
         dropdown.hidden = true;
@@ -267,6 +345,12 @@ function addCardToDom(card) {
         description.textContent = card.description;
         el.appendChild(description);
     }
+
+    const dueEl = makeDueDateBadge(card.due_date, card.status);
+    if (dueEl) el.appendChild(dueEl);
+
+    const tagsEl = makeTagsList(card.tags);
+    if (tagsEl) el.appendChild(tagsEl);
 
     const actions = document.createElement('div');
     actions.className = 'actions';
@@ -389,6 +473,9 @@ async function loadTrash() {
         const title = document.createElement('p');
         title.textContent = card.title;
 
+        const dueEl = makeDueDateBadge(card.due_date, card.status);
+        const tagsEl = makeTagsList(card.tags);
+
         const actions = document.createElement('div');
         actions.className = 'actions';
         actions.appendChild(makeButton('Restore', 'Restore card', () => restoreCard(card.id, 'backlog')));
@@ -397,7 +484,10 @@ async function loadTrash() {
         purgeBtn.classList.add('delete');
         actions.appendChild(purgeBtn);
 
-        item.append(meta, title, actions);
+        item.append(meta, title);
+        if (dueEl) item.appendChild(dueEl);
+        if (tagsEl) item.appendChild(tagsEl);
+        item.appendChild(actions);
         trashList.appendChild(item);
     });
 }
@@ -565,6 +655,20 @@ function startEdit(card, cardEl) {
     });
     prioritySelect.value = PRIORITIES.includes(card.priority) ? card.priority : 'medium';
 
+    const dueLabel = document.createElement('label');
+    dueLabel.textContent = 'Due date';
+    const dueInput = document.createElement('input');
+    dueInput.type = 'date';
+    dueInput.value = parseDateParts(card.due_date) ? card.due_date : '';
+    dueInput.setAttribute('aria-label', 'Due date');
+    dueLabel.appendChild(dueInput);
+
+    const tagsInput = document.createElement('input');
+    tagsInput.type = 'text';
+    tagsInput.value = Array.isArray(card.tags) ? card.tags.join(', ') : '';
+    tagsInput.placeholder = 'Tags (comma separated)';
+    tagsInput.setAttribute('aria-label', 'Tags (comma separated)');
+
     const buttons = document.createElement('div');
     buttons.className = 'actions';
 
@@ -581,6 +685,8 @@ function startEdit(card, cardEl) {
     form.appendChild(titleInput);
     form.appendChild(descriptionInput);
     form.appendChild(prioritySelect);
+    form.appendChild(dueLabel);
+    form.appendChild(tagsInput);
     form.appendChild(buttons);
 
     form.addEventListener('submit', async (event) => {
@@ -590,10 +696,12 @@ function startEdit(card, cardEl) {
         if (!title) return;
         const description = descriptionInput.value.trim();
         const priority = prioritySelect.value;
+        const due_date = dueInput.value || null;
+        const tags = parseTags(tagsInput.value);
 
         const { error } = await db
             .from('cards')
-            .update({ title, description: description || null, priority })
+            .update({ title, description: description || null, priority, due_date, tags })
             .eq('id', card.id);
 
         if (error) {
