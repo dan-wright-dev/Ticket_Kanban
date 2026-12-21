@@ -12,12 +12,9 @@
 <body>
     <section id="board-view" hidden>
         <header>
-            <h1>Kanban</h1>
-            <div class="board-picker">
-                <select id="board-select" aria-label="Board"></select>
-                <button id="new-board" type="button">New</button>
-                <button id="rename-board" type="button">Rename</button>
-                <button id="delete-board" type="button">Delete</button>
+            <div class="header-left">
+                <button id="boards-toggle" type="button" aria-expanded="false" aria-controls="board-sidebar" aria-label="Toggle boards sidebar">☰ Boards</button>
+                <h1>Kanban</h1>
             </div>
             <div class="header-actions">
                 <button id="trash-toggle" type="button" aria-expanded="false">Trash (0)</button>
@@ -26,65 +23,84 @@
             </div>
         </header>
 
-        <form id="add-form">
-            <input id="new-title" type="text" placeholder="What needs doing?" maxlength="200" required>
-            <button type="submit">Add card</button>
-        </form>
+        <div class="workspace">
+            <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
 
-        <p id="board-error"></p>
+            <aside id="board-sidebar" class="board-sidebar" aria-label="Boards">
+                <div class="sidebar-header">
+                    <h2>Boards</h2>
+                    <button id="close-sidebar" type="button" aria-label="Close boards sidebar">✕</button>
+                </div>
+                <ul id="board-list" class="board-list" role="listbox" aria-label="Board list"></ul>
+                <div class="sidebar-actions">
+                    <button id="new-board" type="button">New</button>
+                    <button id="rename-board" type="button">Rename</button>
+                    <button id="delete-board" type="button">Delete</button>
+                </div>
+            </aside>
 
-        <section class="board-heading" aria-live="polite">
-            <h2 id="board-title"></h2>
-            <p id="board-summary" class="board-summary"></p>
+            <div class="workspace-main">
+                <form id="add-form">
+                    <input id="new-title" type="text" placeholder="What needs doing?" maxlength="200" required>
+                    <button type="submit">Add card</button>
+                </form>
 
-            <div class="search-box">
-                <input id="card-search" type="search" placeholder="Search title, description, tags..." aria-label="Search cards">
-                <button id="clear-search" type="button" hidden aria-label="Clear search">✕</button>
-            </div>
-        </section>
+                <p id="board-error"></p>
 
-        <main class="board">
-            <div class="column" data-status="backlog">
-                <div class="column-header">
-                    <h2>Backlog</h2>
-                    <span class="count" aria-label="0 cards">0</span>
-                    <button type="button" class="column-add" aria-label="Add card to Backlog" title="Add card">+</button>
-                </div>
-                <div class="cards"></div>
+                <section class="board-heading" aria-live="polite">
+                    <h2 id="board-title"></h2>
+                    <p id="board-summary" class="board-summary"></p>
+
+                    <div class="search-box">
+                        <input id="card-search" type="search" placeholder="Search title, description, tags..." aria-label="Search cards">
+                        <button id="clear-search" type="button" hidden aria-label="Clear search">✕</button>
+                    </div>
+                </section>
+
+                <main class="board">
+                    <div class="column" data-status="backlog">
+                        <div class="column-header">
+                            <h2>Backlog</h2>
+                            <span class="count" aria-label="0 cards">0</span>
+                            <button type="button" class="column-add" aria-label="Add card to Backlog" title="Add card">+</button>
+                        </div>
+                        <div class="cards"></div>
+                    </div>
+                    <div class="column" data-status="todo">
+                        <div class="column-header">
+                            <h2>To do</h2>
+                            <span class="count" aria-label="0 cards">0</span>
+                            <button type="button" class="column-add" aria-label="Add card to To do" title="Add card">+</button>
+                        </div>
+                        <div class="cards"></div>
+                    </div>
+                    <div class="column" data-status="doing">
+                        <div class="column-header">
+                            <h2>Doing</h2>
+                            <span class="count" aria-label="0 cards">0</span>
+                            <button type="button" class="column-add" aria-label="Add card to Doing" title="Add card">+</button>
+                        </div>
+                        <div class="cards"></div>
+                    </div>
+                    <div class="column" data-status="review">
+                        <div class="column-header">
+                            <h2>Review</h2>
+                            <span class="count" aria-label="0 cards">0</span>
+                            <button type="button" class="column-add" aria-label="Add card to Review" title="Add card">+</button>
+                        </div>
+                        <div class="cards"></div>
+                    </div>
+                    <div class="column" data-status="done">
+                        <div class="column-header">
+                            <h2>Done</h2>
+                            <span class="count" aria-label="0 cards">0</span>
+                            <button type="button" class="column-add" aria-label="Add card to Done" title="Add card">+</button>
+                        </div>
+                        <div class="cards"></div>
+                    </div>
+                </main>
             </div>
-            <div class="column" data-status="todo">
-                <div class="column-header">
-                    <h2>To do</h2>
-                    <span class="count" aria-label="0 cards">0</span>
-                    <button type="button" class="column-add" aria-label="Add card to To do" title="Add card">+</button>
-                </div>
-                <div class="cards"></div>
-            </div>
-            <div class="column" data-status="doing">
-                <div class="column-header">
-                    <h2>Doing</h2>
-                    <span class="count" aria-label="0 cards">0</span>
-                    <button type="button" class="column-add" aria-label="Add card to Doing" title="Add card">+</button>
-                </div>
-                <div class="cards"></div>
-            </div>
-            <div class="column" data-status="review">
-                <div class="column-header">
-                    <h2>Review</h2>
-                    <span class="count" aria-label="0 cards">0</span>
-                    <button type="button" class="column-add" aria-label="Add card to Review" title="Add card">+</button>
-                </div>
-                <div class="cards"></div>
-            </div>
-            <div class="column" data-status="done">
-                <div class="column-header">
-                    <h2>Done</h2>
-                    <span class="count" aria-label="0 cards">0</span>
-                    <button type="button" class="column-add" aria-label="Add card to Done" title="Add card">+</button>
-                </div>
-                <div class="cards"></div>
-            </div>
-        </main>
+        </div>
 
         <aside id="trash-drawer" class="trash-drawer" hidden aria-label="Deleted cards">
             <div class="trash-header">

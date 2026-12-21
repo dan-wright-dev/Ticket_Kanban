@@ -1,9 +1,15 @@
 const STATUSES = ['backlog', 'todo', 'doing', 'review', 'done'];
 const PRIORITIES = ['low', 'medium', 'high'];
 const TAG_COLOR_COUNT = 6;
+const MOBILE_BREAKPOINT = 820;
 
 const boardView = document.getElementById('board-view');
-const boardSelect = document.getElementById('board-select');
+const boardList = document.getElementById('board-list');
+const boardSidebar = document.getElementById('board-sidebar');
+const boardsToggle = document.getElementById('boards-toggle');
+const closeSidebarBtn = document.getElementById('close-sidebar');
+const sidebarBackdrop = document.getElementById('sidebar-backdrop');
+
 const boardError = document.getElementById('board-error');
 const boardTitleEl = document.getElementById('board-title');
 const boardSummaryEl = document.getElementById('board-summary');
@@ -15,6 +21,7 @@ const trashToggle = document.getElementById('trash-toggle');
 const trashDrawer = document.getElementById('trash-drawer');
 const trashList = document.getElementById('trash-list');
 
+let boardsCache = [];
 let currentBoardId = null;
 let loadedCards = [];
 let searchQuery = '';
@@ -22,6 +29,48 @@ let searchQuery = '';
 function showError(error) {
     boardError.textContent = error ? error.message : '';
 }
+
+function isMobileViewport() {
+    return window.innerWidth <= MOBILE_BREAKPOINT;
+}
+
+function setSidebarOpen(open) {
+    if (!boardSidebar) return;
+
+    if (isMobileViewport()) {
+        boardSidebar.classList.remove('is-collapsed');
+        boardSidebar.classList.toggle('is-open', open);
+        if (sidebarBackdrop) sidebarBackdrop.hidden = !open;
+    } else {
+        boardSidebar.classList.remove('is-open');
+        boardSidebar.classList.toggle('is-collapsed', !open);
+        if (sidebarBackdrop) sidebarBackdrop.hidden = true;
+    }
+
+    boardsToggle?.setAttribute('aria-expanded', String(open));
+}
+
+function syncSidebarForViewport() {
+    if (!boardSidebar) return;
+    if (isMobileViewport()) {
+        const wasOpen = boardSidebar.classList.contains('is-open');
+        setSidebarOpen(wasOpen);
+    } else {
+        const wasCollapsed = boardSidebar.classList.contains('is-collapsed');
+        setSidebarOpen(!wasCollapsed);
+    }
+}
+
+boardsToggle?.addEventListener('click', () => {
+    const isOpen = isMobileViewport()
+        ? boardSidebar.classList.contains('is-open')
+        : !boardSidebar.classList.contains('is-collapsed');
+    setSidebarOpen(!isOpen);
+});
+
+closeSidebarBtn?.addEventListener('click', () => setSidebarOpen(false));
+sidebarBackdrop?.addEventListener('click', () => setSidebarOpen(false));
+window.addEventListener('resize', syncSidebarForViewport);
 
 // ---------- Boards ----------
 const STATUS_LABELS = {
@@ -33,6 +82,42 @@ const STATUS_LABELS = {
     deleted: 'Deleted',
 };
 
+function getCurrentBoard() {
+    return boardsCache.find((board) => board.id === currentBoardId) || null;
+}
+
+function renderBoardList() {
+    if (!boardList) return;
+    boardList.textContent = '';
+
+    boardsCache.forEach((board) => {
+        const li = document.createElement('li');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'board-item';
+        btn.textContent = board.name;
+        btn.setAttribute('role', 'option');
+        btn.setAttribute('aria-selected', String(board.id === currentBoardId));
+
+        btn.addEventListener('click', async () => {
+            if (board.id === currentBoardId) {
+                if (isMobileViewport()) setSidebarOpen(false);
+                return;
+            }
+            currentBoardId = board.id;
+            localStorage.setItem('Kanban-board', currentBoardId);
+            renderBoardList();
+            updateBoardHeading([]);
+            await loadCards();
+            if (trashDrawer && !trashDrawer.hidden) await loadTrash();
+            if (isMobileViewport()) setSidebarOpen(false);
+        });
+
+        li.appendChild(btn);
+        boardList.appendChild(li);
+    });
+}
+
 function cardMatchesQuery(card, query) {
     if (!query) return true;
     const title = (card.title || '').toLowerCase();
@@ -42,8 +127,8 @@ function cardMatchesQuery(card, query) {
 }
 
 function updateBoardHeading(cards = loadedCards) {
-    const selectedOption = boardSelect.options[boardSelect.selectedIndex];
-    const boardName = selectedOption ? selectedOption.textContent : 'Board';
+    const current = getCurrentBoard();
+    const boardName = current ? current.name : 'Board';
     if (boardTitleEl) {
         boardTitleEl.textContent = boardName;
     }
@@ -195,28 +280,14 @@ async function loadBoards(selectId) {
         boards = [created];
     }
 
-    boardSelect.textContent = '';
-    boards.forEach((board) => {
-        const option = document.createElement('option');
-        option.value = board.id;
-        option.textContent = board.name;
-        boardSelect.appendChild(option);
-    });
-
+    boardsCache = boards;
     const wanted = selectId || localStorage.getItem('Kanban-board');
     currentBoardId = boards.some((board) => board.id === wanted) ? wanted : boards[0].id;
-    boardSelect.value = currentBoardId;
     localStorage.setItem('Kanban-board', currentBoardId);
-    updateBoardHeading();
-}
 
-boardSelect.addEventListener('change', async () => {
-    currentBoardId = boardSelect.value;
-    localStorage.setItem('Kanban-board', currentBoardId);
-    updateBoardHeading();
-    await loadCards();
-    if (trashDrawer && !trashDrawer.hidden) await loadTrash();
-});
+    renderBoardList();
+    updateBoardHeading([]);
+}
 
 document.getElementById('new-board').addEventListener('click', async () => {
     const name = prompt('Name for the new board?');
@@ -231,12 +302,15 @@ document.getElementById('new-board').addEventListener('click', async () => {
     await loadBoards(data.id);
     await loadCards();
     if (trashDrawer && !trashDrawer.hidden) await loadTrash();
+    if (isMobileViewport()) setSidebarOpen(false);
 });
 
 document.getElementById('rename-board').addEventListener('click', async () => {
-    const current = boardSelect.options[boardSelect.selectedIndex].textContent;
-    const name = prompt('New name for this board?', current);
-    if (!name || !name.trim() || name.trim() === current) return;
+    const current = getCurrentBoard();
+    if (!current) return;
+
+    const name = prompt('New name for this board?', current.name);
+    if (!name || !name.trim() || name.trim() === current.name) return;
 
     const { error } = await db.from('boards').update({ name: name.trim() }).eq('id', currentBoardId);
 
@@ -249,12 +323,13 @@ document.getElementById('rename-board').addEventListener('click', async () => {
 });
 
 document.getElementById('delete-board').addEventListener('click', async () => {
-    if (boardSelect.options.length <= 1) {
+    if (boardsCache.length <= 1) {
         boardError.textContent = 'You need at least one board.';
         return;
     }
 
-    const name = boardSelect.options[boardSelect.selectedIndex].textContent;
+    const current = getCurrentBoard();
+    const name = current ? current.name : 'this board';
     if (!confirm(`Delete "${name}" and all its cards? This can't be undone.`)) return;
 
     const { error } = await db.from('boards').delete().eq('id', currentBoardId);
@@ -383,6 +458,9 @@ document.addEventListener('click', (event) => {
 document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
         closeAllCardMenus();
+        if (isMobileViewport() && boardSidebar?.classList.contains('is-open')) {
+            setSidebarOpen(false);
+        }
     }
 });
 
@@ -905,6 +983,7 @@ async function start() {
     }
 
     boardView.hidden = false;
+    syncSidebarForViewport();
     await loadBoards();
     await loadCards();
 }
