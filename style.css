@@ -333,16 +333,71 @@ header {
   border: 1px solid var(--line);
 }
 
+.actions button:hover {
+  border-color: var(--accent);
+}
+
 .actions .delete {
   margin-left: auto;
   color: var(--danger);
 }
 
-.actions button:hover {
-  border-color: var(--accent);
+.actions .delete:hover {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
 }
 
-.actions .delete:hover {
+.card-menu {
+  position: relative;
+  margin-left: auto;
+}
+
+.card-menu-toggle {
+  padding: 0.2rem 0.5rem;
+  font-size: 1rem;
+  line-height: 1;
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+.card-menu-dropdown {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  right: 0;
+  min-width: 7.5rem;
+  padding: 0.25rem;
+  display: grid;
+  gap: 0.15rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  z-index: 15;
+}
+
+.card-menu-dropdown button {
+  width: 100%;
+  text-align: left;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.85rem;
+}
+
+.card-menu-dropdown button:hover {
+  border-color: var(--line);
+  background: var(--panel);
+}
+
+.card-menu-dropdown .delete {
+  margin-left: 0;
+  color: var(--danger);
+}
+
+.card-menu-dropdown .delete:hover {
   border-color: var(--danger);
   background: color-mix(in srgb, var(--danger) 15%, transparent);
 }

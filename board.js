@@ -200,6 +200,27 @@ function makeButton(label, ariaLabel, onClick) {
     return button;
 }
 
+function closeAllCardMenus() {
+    document.querySelectorAll('.card-menu-dropdown').forEach((dropdown) => {
+        dropdown.hidden = true;
+    });
+    document.querySelectorAll('.card-menu-toggle').forEach((toggle) => {
+        toggle.setAttribute('aria-expanded', 'false');
+    });
+}
+
+document.addEventListener('click', (event) => {
+    if (!event.target.closest('.card-menu')) {
+        closeAllCardMenus();
+    }
+});
+
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+        closeAllCardMenus();
+    }
+});
+
 function addCardToDom(card) {
     const el = document.createElement('div');
     el.className = 'card';
@@ -207,6 +228,7 @@ function addCardToDom(card) {
     el.draggable = true;
 
     el.addEventListener('dragstart', (event) => {
+        closeAllCardMenus();
         event.dataTransfer.setData('text/plain', card.id);
         el.classList.add('dragging');
     });
@@ -243,12 +265,44 @@ function addCardToDom(card) {
         actions.appendChild(makeButton('▶', 'Move forward', () => moveCard(card.id, STATUSES[position + 1])));
     }
     actions.appendChild(makeButton('History', 'Show history', () => toggleHistory(card, el)));
-    actions.appendChild(makeButton('Edit', 'Edit card', () => startEdit(card, el)));
 
-    const deleteButton = makeButton('Delete', 'Delete card', () => deleteCard(card));
+    const menu = document.createElement('div');
+    menu.className = 'card-menu';
+
+    const menuToggle = document.createElement('button');
+    menuToggle.type = 'button';
+    menuToggle.className = 'card-menu-toggle';
+    menuToggle.textContent = '⋯';
+    menuToggle.setAttribute('aria-label', 'Card actions');
+    menuToggle.setAttribute('aria-expanded', 'false');
+
+    const dropdown = document.createElement('div');
+    dropdown.className = 'card-menu-dropdown';
+    dropdown.hidden = true;
+
+    const editButton = makeButton('Edit', 'Edit card', () => {
+        closeAllCardMenus();
+        startEdit(card, el);
+    });
+
+    const deleteButton = makeButton('Delete', 'Delete card', () => {
+        closeAllCardMenus();
+        deleteCard(card);
+    });
     deleteButton.classList.add('delete');
-    actions.appendChild(deleteButton);
 
+    dropdown.append(editButton, deleteButton);
+    menu.append(menuToggle, dropdown);
+
+    menuToggle.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const opening = dropdown.hidden;
+        closeAllCardMenus();
+        dropdown.hidden = !opening;
+        menuToggle.setAttribute('aria-expanded', String(opening));
+    });
+
+    actions.appendChild(menu);
     el.appendChild(actions);
 
     const column = document.querySelector(`.column[data-status="${card.status}"] .cards`);
