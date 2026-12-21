@@ -297,6 +297,49 @@ header {
   white-space: pre-wrap;
 }
 
+.card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin: 0 0 0.35rem;
+}
+
+.card-meta .ticket {
+  margin: 0;
+}
+
+.priority-badge {
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: capitalize;
+  border: 1px solid transparent;
+}
+
+.priority-low {
+  background: color-mix(in srgb, var(--muted) 16%, transparent);
+  color: var(--muted);
+  border-color: color-mix(in srgb, var(--muted) 35%, transparent);
+}
+
+.priority-medium {
+  background: color-mix(in srgb, #d97706 16%, transparent);
+  color: #b45309;
+  border-color: color-mix(in srgb, #d97706 38%, transparent);
+}
+
+.priority-high {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 38%, transparent);
+}
+
+:root[data-theme="dark"] .priority-medium {
+  color: #fbbf24;
+}
+
 .column[data-status="done"] .card {
   position: relative;
   padding-right: 2.1rem;
@@ -439,14 +482,18 @@ header {
   gap: 0.5rem;
 }
 
-.edit-form textarea {
+.edit-form textarea,
+.edit-form select {
   font: inherit;
-  padding: 0.6rem 0.7rem;
+  padding: 0.55rem 0.65rem;
   border: 1px solid var(--line);
   border-radius: 6px;
-  resize: vertical;
   background: var(--card);
   color: var(--ink);
+}
+
+.edit-form textarea {
+  resize: vertical;
 }
 
 .edit-form .save {

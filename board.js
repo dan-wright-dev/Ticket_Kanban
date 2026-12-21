@@ -1,4 +1,5 @@
 const STATUSES = ['backlog', 'todo', 'doing', 'review', 'done'];
+const PRIORITIES = ['low', 'medium', 'high'];
 
 const boardView = document.getElementById('board-view');
 const boardSelect = document.getElementById('board-select');
@@ -200,6 +201,15 @@ function makeButton(label, ariaLabel, onClick) {
     return button;
 }
 
+function makePriorityBadge(priority) {
+    const value = PRIORITIES.includes(priority) ? priority : 'medium';
+    const badge = document.createElement('span');
+    badge.className = `priority-badge priority-${value}`;
+    badge.textContent = value;
+    badge.setAttribute('aria-label', `Priority: ${value}`);
+    return badge;
+}
+
 function closeAllCardMenus() {
     document.querySelectorAll('.card-menu-dropdown').forEach((dropdown) => {
         dropdown.hidden = true;
@@ -237,10 +247,15 @@ function addCardToDom(card) {
         el.classList.remove('dragging');
     });
 
+    const meta = document.createElement('div');
+    meta.className = 'card-meta';
+
     const ticket = document.createElement('p');
     ticket.className = 'ticket';
     ticket.textContent = `#${card.ticket_number}`;
-    el.appendChild(ticket);
+
+    meta.append(ticket, makePriorityBadge(card.priority));
+    el.appendChild(meta);
 
     const title = document.createElement('p');
     title.textContent = card.title;
@@ -363,9 +378,13 @@ async function loadTrash() {
         const item = document.createElement('div');
         item.className = 'card';
 
+        const meta = document.createElement('div');
+        meta.className = 'card-meta';
+
         const ticket = document.createElement('p');
         ticket.className = 'ticket';
         ticket.textContent = `#${card.ticket_number}`;
+        meta.append(ticket, makePriorityBadge(card.priority));
 
         const title = document.createElement('p');
         title.textContent = card.title;
@@ -378,7 +397,7 @@ async function loadTrash() {
         purgeBtn.classList.add('delete');
         actions.appendChild(purgeBtn);
 
-        item.append(ticket, title, actions);
+        item.append(meta, title, actions);
         trashList.appendChild(item);
     });
 }
@@ -536,6 +555,16 @@ function startEdit(card, cardEl) {
     descriptionInput.placeholder = 'Description (optional)';
     descriptionInput.setAttribute('aria-label', 'Description');
 
+    const prioritySelect = document.createElement('select');
+    prioritySelect.setAttribute('aria-label', 'Priority');
+    PRIORITIES.forEach((level) => {
+        const option = document.createElement('option');
+        option.value = level;
+        option.textContent = level.charAt(0).toUpperCase() + level.slice(1);
+        prioritySelect.appendChild(option);
+    });
+    prioritySelect.value = PRIORITIES.includes(card.priority) ? card.priority : 'medium';
+
     const buttons = document.createElement('div');
     buttons.className = 'actions';
 
@@ -551,6 +580,7 @@ function startEdit(card, cardEl) {
 
     form.appendChild(titleInput);
     form.appendChild(descriptionInput);
+    form.appendChild(prioritySelect);
     form.appendChild(buttons);
 
     form.addEventListener('submit', async (event) => {
@@ -559,10 +589,11 @@ function startEdit(card, cardEl) {
         const title = titleInput.value.trim();
         if (!title) return;
         const description = descriptionInput.value.trim();
+        const priority = prioritySelect.value;
 
         const { error } = await db
             .from('cards')
-            .update({ title, description: description || null })
+            .update({ title, description: description || null, priority })
             .eq('id', card.id);
 
         if (error) {
