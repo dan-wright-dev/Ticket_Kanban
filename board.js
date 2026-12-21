@@ -63,7 +63,7 @@ let loadedCards = [];
 let searchQuery = "";
 let activePanelCardId = null;
 let draggingCardId = null;
-
+let commentCounts = new Map();
 function showError(error) {
   boardError.textContent = error ? error.message : "";
 }
@@ -288,11 +288,10 @@ function canMoveCard(card) {
   return Boolean(card.sprint_id && getSprint(card.sprint_id));
 }
 
-// Returns a message if a card can't move to targetStatus, else null.
 function moveBlockReason(card, targetStatus) {
   if (!targetStatus || targetStatus === card.status) return null;
-  if (!canMoveCard(card)) {
-    return "Cards outside a sprint can't be moved. Assign a sprint first.";
+  if (!canMoveCard(card) && targetStatus !== "backlog") {
+    return "Cards outside a sprint can only be moved to Backlog. Assign a sprint to use other columns.";
   }
   return null;
 }
@@ -779,7 +778,166 @@ async function toggleHistory(card, cardEl) {
   const panel = await fetchCardHistoryList(card.id);
   cardEl.appendChild(panel);
 }
+// ---------- Comments ----------
 
+async function refreshCommentCounts(cardIds) {
+  commentCounts = new Map();
+  if (!cardIds.length) return;
+
+  const { data, error } = await db
+    .from("comments")
+    .select("card_id")
+    .in("card_id", cardIds);
+
+  if (error) {
+    showError(error);
+    return;
+  }
+
+  data.forEach((row) => {
+    const key = String(row.card_id);
+    commentCounts.set(key, (commentCounts.get(key) || 0) + 1);
+  });
+}
+
+function makeCommentCount(cardId) {
+  const count = commentCounts.get(String(cardId)) || 0;
+  const el = document.createElement("span");
+  el.className = "comment-count";
+  el.textContent = `💬 ${count}`;
+  const label = `${count} ${count === 1 ? "comment" : "comments"}`;
+  el.title = label;
+  el.setAttribute("aria-label", label);
+  return el;
+}
+
+async function fetchComments(cardId) {
+  const { data, error } = await db
+    .from("comments")
+    .select("*")
+    .eq("card_id", cardId)
+    .order("created_at");
+
+  if (error) throw error;
+  return data;
+}
+
+async function renderCommentsSection(card) {
+  const section = document.createElement("div");
+  section.className = "panel-section comments-section";
+
+  const label = document.createElement("p");
+  label.className = "panel-section-title";
+  label.textContent = "Comments";
+  section.appendChild(label);
+
+  const list = document.createElement("ul");
+  list.className = "comment-list";
+  section.appendChild(list);
+
+  const form = document.createElement("form");
+  form.className = "comment-form";
+
+  const input = document.createElement("textarea");
+  input.rows = 2;
+  input.maxLength = 2000;
+  input.required = true;
+  input.placeholder = "Write a comment...";
+  input.setAttribute("aria-label", "New comment");
+
+  const submitBtn = document.createElement("button");
+  submitBtn.type = "submit";
+  submitBtn.textContent = "Add comment";
+
+  form.append(input, submitBtn);
+  section.appendChild(form);
+
+  async function afterChange() {
+    await loadCards();
+    await refresh();
+  }
+
+  async function refresh() {
+    list.textContent = "";
+
+    let comments;
+    try {
+      comments = await fetchComments(card.id);
+    } catch (error) {
+      showError(error);
+      return;
+    }
+
+    if (!comments.length) {
+      const empty = document.createElement("li");
+      empty.className = "comment-empty";
+      empty.textContent = "No comments yet";
+      list.appendChild(empty);
+      return;
+    }
+
+    comments.forEach((comment) => {
+      const item = document.createElement("li");
+      item.className = "comment-item";
+
+      const meta = document.createElement("div");
+      meta.className = "comment-meta";
+
+      const time = document.createElement("time");
+      time.dateTime = comment.created_at;
+      time.textContent = new Date(comment.created_at).toLocaleString("en-GB", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      });
+
+      const deleteBtn = document.createElement("button");
+      deleteBtn.type = "button";
+      deleteBtn.className = "comment-delete";
+      deleteBtn.textContent = "Delete";
+      deleteBtn.addEventListener("click", async () => {
+        if (!confirm("Delete this comment?")) return;
+        const { error } = await db
+          .from("comments")
+          .delete()
+          .eq("id", comment.id);
+        if (error) {
+          showError(error);
+          return;
+        }
+        await afterChange();
+      });
+
+      meta.append(time, deleteBtn);
+
+      const body = document.createElement("p");
+      body.className = "comment-body";
+      body.textContent = comment.body;
+
+      item.append(meta, body);
+      list.appendChild(item);
+    });
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const body = input.value.trim();
+    if (!body) return;
+
+    const { error } = await db
+      .from("comments")
+      .insert({ card_id: card.id, body });
+
+    if (error) {
+      showError(error);
+      return;
+    }
+    input.value = "";
+    await afterChange();
+  });
+
+  await refresh();
+  return section;
+}
 // ---------- Card detail panel ----------
 
 function closeCardPanel() {
@@ -862,10 +1020,14 @@ async function renderCardPanelView(card) {
   historyLabel.textContent = "History";
   historySection.appendChild(historyLabel);
   cardPanelBody.appendChild(historySection);
-
   const historyList = await fetchCardHistoryList(card.id);
   if (activePanelCardId === card.id) {
     historySection.appendChild(historyList);
+  }
+
+  const commentsSection = await renderCommentsSection(card);
+  if (activePanelCardId === card.id) {
+    cardPanelBody.appendChild(commentsSection);
   }
 }
 
@@ -907,8 +1069,9 @@ function renderCardPanelEdit(card) {
     option.textContent = STATUS_LABELS[status] || status;
     statusSelect.appendChild(option);
   });
+
   statusSelect.value = STATUSES.includes(card.status) ? card.status : "todo";
-  statusSelect.disabled = !canMoveCard(card);
+  // Remove: statusSelect.disabled = !canMoveCard(card);
   statusLabel.appendChild(statusSelect);
 
   const typeLabel = document.createElement("label");
@@ -1118,7 +1281,7 @@ async function loadBoards(selectId) {
   await loadSprints();
 }
 
-document.getElementById("new-board").addEventListener("click", async () => {
+document.getElementById("new-board")?.addEventListener("click", async () => {
   const name = prompt("Name for the new board?");
   if (!name || !name.trim()) return;
 
@@ -1139,7 +1302,7 @@ document.getElementById("new-board").addEventListener("click", async () => {
   if (isMobileViewport()) setSidebarOpen(false);
 });
 
-document.getElementById("rename-board").addEventListener("click", async () => {
+document.getElementById("rename-board")?.addEventListener("click", async () => {
   const current = getCurrentBoard();
   if (!current) return;
 
@@ -1159,7 +1322,7 @@ document.getElementById("rename-board").addEventListener("click", async () => {
   await loadCards();
 });
 
-document.getElementById("delete-board").addEventListener("click", async () => {
+document.getElementById("delete-board")?.addEventListener("click", async () => {
   if (boardsCache.length <= 1) {
     boardError.textContent = "You need at least one board.";
     return;
@@ -1332,7 +1495,6 @@ document.addEventListener("keydown", (event) => {
     }
   }
 });
-
 function addCardToDom(card) {
   const el = document.createElement("div");
   el.className = "card";
@@ -1390,6 +1552,8 @@ function addCardToDom(card) {
 
   const tagsEl = makeTagsList(card.tags);
   if (tagsEl) el.appendChild(tagsEl);
+
+  el.appendChild(makeCommentCount(card.id));
 
   const actions = document.createElement("div");
   actions.className = "actions";
@@ -1479,6 +1643,7 @@ async function loadCards() {
 
   showError(null);
   loadedCards = data;
+  await refreshCommentCounts(data.map((card) => card.id));
 
   document.querySelectorAll(".cards").forEach((column) => {
     column.textContent = "";
@@ -1612,7 +1777,7 @@ async function nextPosition(status) {
 
 document
   .getElementById("add-form")
-  .addEventListener("submit", async (event) => {
+  ?.addEventListener("submit", async (event) => {
     event.preventDefault();
 
     const input = document.getElementById("new-title");
@@ -1810,7 +1975,7 @@ function canDropOnColumn(column) {
 async function placeCard(id, status, orderedIds) {
   const updates = orderedIds.map((cardId, index) => {
     const changes = { position: index };
-    if (cardId === id) changes.status = status;
+    if (String(cardId) === String(id)) changes.status = status;
     return db.from("cards").update(changes).eq("id", cardId);
   });
 
@@ -1855,20 +2020,26 @@ document.querySelectorAll(".column").forEach((column) => {
     }
 
     const after = getCardAfter(container, event.clientY);
-    const ids = [
+    const visibleIds = [
       ...container.querySelectorAll(".card:not(.dragging):not([hidden])"),
     ].map((card) => card.dataset.id);
-    const index = after ? ids.indexOf(after.dataset.id) : ids.length;
-    ids.splice(index, 0, id);
+    const hiddenIds = [...container.querySelectorAll(".card[hidden]")].map(
+      (card) => card.dataset.id,
+    );
+
+    const index = after
+      ? visibleIds.indexOf(after.dataset.id)
+      : visibleIds.length;
+    visibleIds.splice(index, 0, id);
 
     dropLine.remove();
-    placeCard(id, column.dataset.status, ids);
+    placeCard(id, column.dataset.status, [...visibleIds, ...hiddenIds]);
   });
 });
 
 // ---------- Sign out and start-up ----------
 
-document.getElementById("signout").addEventListener("click", async () => {
+document.getElementById("signout")?.addEventListener("click", async () => {
   await db.auth.signOut();
   window.location.href = "login.html";
 });
@@ -1877,6 +2048,21 @@ async function start() {
   const { data } = await db.auth.getSession();
 
   if (!data.session) {
+    window.location.href = "login.html";
+    return;
+  }
+
+  boardView.hidden = false;
+  syncSidebarForViewport();
+  await loadBoards();
+  await loadCards();
+  syncStickyOffsets();
+}
+
+async function start() {
+  const { data, error } = await db.auth.getSession();
+
+  if (error || !data?.session) {
     window.location.href = "login.html";
     return;
   }
