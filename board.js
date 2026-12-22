@@ -13,6 +13,8 @@ const MOBILE_BREAKPOINT = 820;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SPRINT_FILTER_ALL = "all";
 const SPRINT_FILTER_NONE = "none";
+const AGE_STALE_DAYS = 14;
+const AGE_OLD_DAYS = 30;
 
 const boardView = document.getElementById("board-view");
 const boardList = document.getElementById("board-list");
@@ -1444,6 +1446,36 @@ function isDueOverdue(dueDate, status) {
   return dueUtc < todayUtc;
 }
 
+function cardAgeDays(card) {
+  if (!card.created_at) return null;
+  const created = new Date(card.created_at).getTime();
+  if (Number.isNaN(created)) return null;
+  return Math.max(0, Math.floor((Date.now() - created) / DAY_MS));
+}
+
+function makeAgeBadge(card) {
+  const days = cardAgeDays(card);
+  if (days === null) return null;
+
+  let tier = "fresh";
+  if (days >= AGE_OLD_DAYS) tier = "old";
+  else if (days >= AGE_STALE_DAYS) tier = "stale";
+
+  const el = document.createElement("span");
+  el.className = `age-badge age-${tier}`;
+  el.textContent = days === 0 ? "Today" : `${days}d old`;
+  el.title = `Created ${new Date(card.created_at).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  })}`;
+  el.setAttribute(
+    "aria-label",
+    `Created ${days} ${days === 1 ? "day" : "days"} ago`,
+  );
+  return el;
+}
+
 function makeDueDateBadge(dueDate, status) {
   const parts = parseDateParts(dueDate);
   if (!parts) return null;
@@ -1563,6 +1595,8 @@ function addCardToDom(card) {
   ticket.textContent = `#${card.ticket_number}`;
 
   metaLeft.append(ticket, makeTypeBadge(card.type));
+  const ageBadge = makeAgeBadge(card);
+  if (ageBadge) metaLeft.appendChild(ageBadge);
   const sprintChip = makeSprintChip(card.sprint_id);
   if (sprintChip) metaLeft.appendChild(sprintChip);
 
