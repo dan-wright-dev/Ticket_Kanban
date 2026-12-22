@@ -208,7 +208,7 @@ function sprintFilterKey() {
 }
 
 function loadSavedSprintFilter() {
-  return localStorage.getItem(sprintFilterKey()) || SPRINT_FILTER_ALL;
+  return localStorage.getItem(sprintFilterKey());
 }
 
 function saveSprintFilter() {
@@ -431,14 +431,22 @@ async function loadSprints() {
 
   sprintsCache = data;
 
-  const valid =
-    currentSprintFilter === SPRINT_FILTER_ALL ||
-    currentSprintFilter === SPRINT_FILTER_NONE ||
-    Boolean(getSprint(currentSprintFilter));
+  if (localStorage.getItem(sprintFilterKey()) === null) {
+    // Nothing chosen for this board yet: default to its active sprint.
+    const active = sprintsCache.find(
+      (sprint) => sprintStatus(sprint) === "active",
+    );
+    currentSprintFilter = active ? active.id : SPRINT_FILTER_ALL;
+  } else {
+    const valid =
+      currentSprintFilter === SPRINT_FILTER_ALL ||
+      currentSprintFilter === SPRINT_FILTER_NONE ||
+      Boolean(getSprint(currentSprintFilter));
 
-  if (!valid) {
-    currentSprintFilter = SPRINT_FILTER_ALL;
-    saveSprintFilter();
+    if (!valid) {
+      currentSprintFilter = SPRINT_FILTER_ALL;
+      saveSprintFilter();
+    }
   }
 
   renderSprintControls();
@@ -581,7 +589,7 @@ function renderBoardList() {
       closeCardPanel();
       currentBoardId = board.id;
       localStorage.setItem("Kanban-board", currentBoardId);
-      currentSprintFilter = loadSavedSprintFilter();
+      currentSprintFilter = loadSavedSprintFilter() || SPRINT_FILTER_ALL;
       renderBoardList();
       updateBoardHeading([]);
       await loadSprints();
@@ -1300,8 +1308,7 @@ async function loadBoards(selectId) {
     ? wanted
     : boards[0].id;
   localStorage.setItem("Kanban-board", currentBoardId);
-  currentSprintFilter = loadSavedSprintFilter();
-
+  currentSprintFilter = loadSavedSprintFilter() || SPRINT_FILTER_ALL;
   renderBoardList();
   updateBoardHeading([]);
   await loadSprints();
@@ -2069,21 +2076,6 @@ document.getElementById("signout")?.addEventListener("click", async () => {
   await db.auth.signOut();
   window.location.href = "login.html";
 });
-
-async function start() {
-  const { data } = await db.auth.getSession();
-
-  if (!data.session) {
-    window.location.href = "login.html";
-    return;
-  }
-
-  boardView.hidden = false;
-  syncSidebarForViewport();
-  await loadBoards();
-  await loadCards();
-  syncStickyOffsets();
-}
 
 async function start() {
   const { data, error } = await db.auth.getSession();
