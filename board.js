@@ -263,6 +263,7 @@ function dayAfterLatestSprintEnd() {
 
 function sprintStatus(sprint) {
   const { today, start, end } = sprintBounds(sprint);
+  if (start === null && end === null) return "upcoming";
   if (start !== null && today < start) return "upcoming";
   if (end !== null && today > end) return "ended";
   return "active";
@@ -301,6 +302,8 @@ function moveBlockReason(card, targetStatus) {
 function sprintTimingText(sprint) {
   const { today, start, end } = sprintBounds(sprint);
   const status = sprintStatus(sprint);
+
+  if (start === null && end === null) return "No dates set";
 
   if (status === "upcoming") {
     const days = Math.round((start - today) / DAY_MS);
