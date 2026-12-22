@@ -756,13 +756,29 @@ async function fetchCardHistoryList(cardId) {
   }
 
   data.forEach((event) => {
-    const to = STATUS_LABELS[event.to_status] || event.to_status;
-    const from = event.from_status
-      ? STATUS_LABELS[event.from_status] || event.from_status
-      : null;
-
     const item = document.createElement("li");
-    item.textContent = from ? `${from} → ${to} ` : `Created in ${to} `;
+
+    if (event.event_type === "sprint") {
+      const from = event.from_sprint_name;
+      const to = event.to_sprint_name;
+
+      if (from && to) {
+        item.textContent = `Sprint: ${from} → ${to} `;
+      } else if (to) {
+        item.textContent = `Added to ${to} `;
+      } else if (from) {
+        item.textContent = `Removed from ${from} `;
+      } else {
+        item.textContent = "Sprint changed ";
+      }
+    } else {
+      const to = STATUS_LABELS[event.to_status] || event.to_status;
+      const from = event.from_status
+        ? STATUS_LABELS[event.from_status] || event.from_status
+        : null;
+
+      item.textContent = from ? `${from} → ${to} ` : `Created in ${to} `;
+    }
 
     const time = document.createElement("time");
     time.dateTime = event.moved_at;
