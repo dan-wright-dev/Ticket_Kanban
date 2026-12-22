@@ -667,7 +667,16 @@ function applyBoardLayout() {
     board.style.gridTemplateColumns = backlogView ? "minmax(17rem, 48rem)" : "";
   }
 }
-
+function updateBacklogVisibility() {
+  const sprintSelected = isSprintId(currentSprintFilter);
+  const backlogColumn = document.querySelector(
+    '.column[data-status="backlog"]',
+  );
+  if (backlogColumn) backlogColumn.hidden = sprintSelected;
+  document
+    .querySelector(".board")
+    ?.classList.toggle("no-backlog", sprintSelected);
+}
 function applySearchFilter() {
   const query = searchQuery.trim().toLowerCase();
   searchQuery = query;
@@ -692,6 +701,7 @@ function applySearchFilter() {
   });
 
   applyBoardLayout();
+  updateBacklogVisibility();
   updateColumnCounts();
   updateBoardHeading(loadedCards);
 }

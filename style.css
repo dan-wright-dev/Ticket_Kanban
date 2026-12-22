@@ -250,7 +250,9 @@ header {
   color: var(--accent);
   font-weight: 600;
 }
-
+.board.no-backlog {
+  grid-template-columns: repeat(4, minmax(17rem, 1fr));
+}
 :root[data-theme="dark"] .board-item[aria-selected="true"] {
   color: #a5b4fc;
 }
@@ -1194,7 +1196,9 @@ header {
     transform: translateX(-100%);
     transition: transform 0.2s ease;
   }
-
+  .board.no-backlog {
+    grid-template-columns: repeat(4, minmax(18rem, 85vw));
+  }
   .board-sidebar.is-open {
     transform: translateX(0);
   }
